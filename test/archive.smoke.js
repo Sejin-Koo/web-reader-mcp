@@ -47,6 +47,8 @@ function xlsx(cells) {
   const r = await docs.fileToText(zipBuf);
   ok(r.kind === "zip" && /문서 2개를 읽음/.test(r.text), "묶음 안 문서 2개를 읽음");
   ok(/### 파일 1: 서식\/건설업\.docx \(워드 문서\)\n\n건설업종 표준하도급계약서/.test(r.text) && /3\.1%/.test(r.text), "파일마다 제목 아래 본문(워드·엑셀)");
+  { const m = [...r.text.matchAll(/- (파일 \d+: [^\n]*?) — start=(\d+)/g)];
+    ok(m.length === 2 && m.every(x => r.text.slice(Number(x[2])).startsWith("### " + x[1])), "목차의 start 위치가 각 파일 제목을 가리킴"); }
   ok(!/MACOSX/.test(r.text) && r.notes.some(n => /logo\.png/.test(n)), "맥 찌꺼기는 빼고 그림 파일은 알림만");
   const w = await web.call("fetch_page", { url: "https://www.ftc.go.kr/bundle?atchmnflNo=1" }, "koo");
   ok(!w.isError && /\[압축 묶음\]/.test(w.content[0].text) && /건설업종 표준하도급계약서/.test(w.content[0].text) && paidCalls === 0, "fetch_page가 zip 첨부를 직접 읽음(유료 호출 0)");
