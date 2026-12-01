@@ -10,6 +10,10 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     const r = await docs.fileToText(X.write(wb, { type: "buffer", bookType: t }));
     ok(r.kind === kind && /## 시트: 표1/.test(r.text) && /\| 산업용 \| 12345\.6 \| 1\.5% \|/.test(r.text) && /-4\.0%/.test(r.text), `${kind}: 시트·백분율 서식`);
   }
+  { const wb2 = X.utils.book_new(); for (let i = 1; i <= 5; i++) X.utils.book_append_sheet(wb2, X.utils.aoa_to_sheet([["표" + i], ["값", i]]), "시트" + i);
+    const r = await docs.fileToText(X.write(wb2, { type: "buffer", bookType: "xlsb" }));
+    const m = [...r.text.matchAll(/- (시트: 시트\d) — start=(\d+)/g)];
+    ok(m.length === 5 && m.every(x => r.text.slice(Number(x[2])).startsWith("## " + x[1])), "시트 4개 이상이면 시트별 start 목차가 각 시트 제목을 가리킴"); }
   const cfb = X.CFB.utils.cfb_new(); X.CFB.utils.cfb_add(cfb, "/WordDocument", Buffer.from("x"));
   const e = await docs.fileToText(Buffer.from(X.CFB.write(cfb, { type: "buffer" }))).catch(err => err.message);
   ok(/구형 오피스 형식\(\.doc·\.ppt\)/.test(e), "엑셀이 아닌 구형 OLE는 종전대로 안내");
