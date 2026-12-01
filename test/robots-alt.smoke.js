@@ -34,6 +34,8 @@ global.fetch = async (u, o) => {
   }
   if (u.includes("nimbleway")) return new Response("{}", { status: 500 });
   if (u.startsWith("https://www.blocked.example/free/")) return new Response(`<html><head><title>무료 공개 기사</title><meta property="og:type" content="article"></head><body><article><h1>무료 공개 기사</h1><p>${body}</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  if (u.startsWith("https://www.blocked.example/stub/")) return new Response(`<script src="/js/jquery.js"></script>\n<script type="text/javascript">\n$(window).on("load", function(){ var isPC = true; if (isPC==false) { top.location.href='http://m.blocked.example/m/newsview.asp?newskey=1'; } else { top.location.href = "/free/redirected?click=F&key=1"; } });\n</script>`, { status: 200, headers: { "content-type": "text/html" } });
+  if (u.startsWith("https://www.blocked.example/footer/")) return new Response(`<html><head><title>유료 브리프</title><meta property="og:type" content="article"></head><body><article><p>주)회사 주소 서울시 종로구 등록번호 서울아00000 문의 TEL 02-000-0000 copyright all rights reserved.</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   if (u.startsWith("https://www.blocked.example/paid/")) return new Response(`<html><head><title>유료 기사</title><meta property="og:type" content="article"></head><body><article><h1>유료 기사</h1><p>기업회생절차를 밟고 있는 회사는 지난 9일 매각 공고를 냈다. 이 콘텐츠는 자본시장 미디어 유료회원 전용 입니다. 로그인 해주세요</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   if (u.startsWith("https://open.example/")) return new Response(`<html><head><title>에어테크엔지니어링 매각 본입찰 3곳 - 열린신문</title><meta property="og:type" content="article"></head><body><article><h1>에어테크엔지니어링 매각 본입찰 3곳</h1><p>${body}</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   return new Response("not found", { status: 404, headers: { "content-type": "text/html" } });
@@ -87,6 +89,12 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   // 7) 유료·회원 전용 안내뿐이면 쓰지 않고 대체 기사로
   r = await web.call("fetch_page", { url: "https://www.blocked.example/paid/1", title: TITLE }, "t1", "agent");
   ok(!r.isError && /^\[대체 기사\][^\n]*유료·회원 전용/.test(r.content[0].text) && !/회원 전용 입니다/.test(r.content[0].text), "유료 기사는 버리고 대체 기사(사유 표시)");
+  // 7-1) 자바스크립트로 넘기는 빈 페이지는 PC 주소를 따라가 읽음
+  r = await web.call("fetch_page", { url: "https://www.blocked.example/stub/1" }, "t1", "agent");
+  ok(!r.isError && /자바스크립트로 넘기는 주소를 따라 읽었습니다/.test(r.content[0].text) && r.structuredContent.url.includes("/free/redirected") && r.structuredContent.text.includes("우선협상대상자"), "JS 이동 페이지는 PC 주소를 따라 본문을 읽음");
+  // 7-2) 바닥글만 남은 짧은 본문은 쓰지 않음
+  r = await web.call("fetch_page", { url: "https://www.blocked.example/footer/1", title: TITLE }, "t1", "agent");
+  ok(!r.isError && /^\[대체 기사\][^\n]*(거의 얻지 못했습니다|읽지 못했습니다)/.test(r.content[0].text), "본문이 400자 미만이면 쓰지 않고 대체 기사로");
   // 8) 끄기
   process.env.ROBOTS_EXCEPTION = "off";
   r = await web.call("fetch_page", { url: "https://www.blocked.example/free/2" }, "t1", "agent");
