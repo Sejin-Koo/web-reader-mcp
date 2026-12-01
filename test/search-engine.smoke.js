@@ -14,6 +14,7 @@ const calls = [];
 let nimbleFail = false;
 global.fetch = async (u, o) => {
   u = String(u); const body = o && o.body ? JSON.parse(o.body) : null;
+  if (u.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { status: 200, headers: { "content-type": "text/plain" } }); // 검색 결과 읽기 가능 표시용 — 호출 수에 넣지 않음
   calls.push({ u, body });
   const json = x => new Response(JSON.stringify(x), { status: 200, headers: { "content-type": "application/json" } });
   if (u.includes("api.tavily.com/search")) return json({ results: [{ title: "10월 소비자물가 2.8% 상승", url: "https://news.example/a", content: "소비자물가 상승률 2.8%", score: 0.9 }] });
