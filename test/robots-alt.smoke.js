@@ -33,6 +33,8 @@ global.fetch = async (u, o) => {
     ] });
   }
   if (u.includes("nimbleway")) return new Response("{}", { status: 500 });
+  if (u.startsWith("https://www.blocked.example/free/")) return new Response(`<html><head><title>무료 공개 기사</title><meta property="og:type" content="article"></head><body><article><h1>무료 공개 기사</h1><p>${body}</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  if (u.startsWith("https://www.blocked.example/paid/")) return new Response(`<html><head><title>유료 기사</title><meta property="og:type" content="article"></head><body><article><h1>유료 기사</h1><p>기업회생절차를 밟고 있는 회사는 지난 9일 매각 공고를 냈다. 이 콘텐츠는 자본시장 미디어 유료회원 전용 입니다. 로그인 해주세요</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   if (u.startsWith("https://open.example/")) return new Response(`<html><head><title>에어테크엔지니어링 매각 본입찰 3곳 - 열린신문</title><meta property="og:type" content="article"></head><body><article><h1>에어테크엔지니어링 매각 본입찰 3곳</h1><p>${body}</p></article></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   return new Response("not found", { status: 404, headers: { "content-type": "text/html" } });
 };
@@ -46,7 +48,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   ok(res[0].readable === false && res[1].readable === undefined, "막힌 결과만 readable=false");
   ok(res[2].readable === undefined, "판정이 시간 안에 안 끝난 결과는 표시 없음");
   ok(Date.now() - t0 < 6000, `검색 지연은 시간 예산 안(${Date.now() - t0}ms)`);
-  ok(/\[읽기 불가: robots\.txt\]/.test(r.content[0].text) && /title\(결과의 제목\)/.test(r.content[0].text), "본문에 [읽기 불가] 표시와 title 안내");
+  ok(/\[robots 차단\]/.test(r.content[0].text) && /title\(결과의 제목\)/.test(r.content[0].text), "본문에 [robots 차단] 표시와 title 안내");
 
   // 2) 막힌 주소 + title → 대체 기사
   tavilyQueries = [];
@@ -75,6 +77,21 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   r = await web.call("fetch_page", { url: "https://www.blocked.example/news/4", title: TITLE }, "t1", "agent");
   ok(!r.isError && r.structuredContent.url === "https://open.example/a/7" && !/open\.example\/company\/1/.test(r.content[0].text), "제목이 겹치는 기사를 고르고 제목이 안 맞는 페이지는 후보에서 뺌");
   ok(tavilyBodies[0] && tavilyBodies[0].topic === "news", "대체 기사 검색은 topic=news");
+
+  // 6) robots 예외 읽기 — 브라우저로 볼 수 있는 무료 본문은 원문을 읽음(보관 안 함)
+  altResults = null;
+  const pcBefore = [...kv.keys()].filter(k => k.startsWith("w:pc:")).length;
+  r = await web.call("fetch_page", { url: "https://www.blocked.example/free/1", title: TITLE }, "t1", "agent");
+  ok(!r.isError && /^\[robots 예외 읽기\]/.test(r.content[0].text) && r.structuredContent.robots_exception === true && r.structuredContent.text.includes("우선협상대상자"), "robots 차단 사이트의 무료 본문을 예외로 읽음");
+  ok([...kv.keys()].filter(k => k.startsWith("w:pc:")).length === pcBefore, "예외로 읽은 본문은 보관하지 않음(대체 경로 보관 키 w:pc: 늘지 않음)");
+  // 7) 유료·회원 전용 안내뿐이면 쓰지 않고 대체 기사로
+  r = await web.call("fetch_page", { url: "https://www.blocked.example/paid/1", title: TITLE }, "t1", "agent");
+  ok(!r.isError && /^\[대체 기사\][^\n]*유료·회원 전용/.test(r.content[0].text) && !/회원 전용 입니다/.test(r.content[0].text), "유료 기사는 버리고 대체 기사(사유 표시)");
+  // 8) 끄기
+  process.env.ROBOTS_EXCEPTION = "off";
+  r = await web.call("fetch_page", { url: "https://www.blocked.example/free/2" }, "t1", "agent");
+  ok(r.isError && /읽지 않습니다/.test(r.content[0].text), "ROBOTS_EXCEPTION=off면 예외 읽기 안 함");
+  delete process.env.ROBOTS_EXCEPTION;
 
   // 5) title도 기억도 없으면 title 안내
   r = await web.call("fetch_page", { url: "https://www.blocked.example/news/3" }, "t1", "agent");
