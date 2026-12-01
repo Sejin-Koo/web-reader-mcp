@@ -16,6 +16,7 @@
     "parse5": "7.3.0",
     "tesseract.js": "7.0.0",
     "undici": "6.21.3",
-    "unpdf": "2.1.0"
+    "unpdf": "2.1.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }
