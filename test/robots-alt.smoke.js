@@ -13,7 +13,7 @@ usage.pipeline = async cmds => cmds.map(([op, k, ...r]) => {
 require("dns").promises.lookup = async () => [{ address: "93.184.216.34", family: 4 }];
 const TITLE = "에어테크엔지니어링 매각 본입찰에 3곳 참여 - 블락뉴스";
 const body = "에어테크엔지니어링 매각 본입찰에 세 곳이 참여했다. 매각 측은 다음 달 우선협상대상자를 정할 계획이다. ".repeat(12);
-let tavilyQueries = [];
+let tavilyQueries = [], tavilyBodies = [];
 let altResults = null;
 global.fetch = async (u, o) => {
   u = String(u);
@@ -24,7 +24,7 @@ global.fetch = async (u, o) => {
     return new Response("User-agent: *\nDisallow: /admin/\n", { status: 200, headers: { "content-type": "text/plain" } });
   }
   if (u.includes("api.tavily.com/search")) {
-    const q = JSON.parse(o.body).query; tavilyQueries.push(q);
+    const b = JSON.parse(o.body); tavilyQueries.push(b.query); tavilyBodies.push(b);
     if (altResults) return json({ results: altResults });
     return json({ results: [
       { title: TITLE, url: "https://www.blocked.example/news/1", content: "에어테크엔지니어링 매각 본입찰", score: 0.9 },
@@ -65,6 +65,16 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   altResults = [{ title: "전혀 다른 주제의 기사", url: "https://open.example/x/9", content: "날씨 소식", score: 0.5 }];
   r = await web.call("fetch_page", { url: "https://www.blocked.example/news/2", title: TITLE }, "t1", "agent");
   ok(r.isError && /읽을 수 있는 것이 없었습니다/.test(r.content[0].text) && /robots\.txt/.test(r.content[0].text), "후보 없으면 거부와 사유");
+
+  // 4-1) 요약만 겹치는 소개 페이지보다 제목이 겹치는 기사를 고름, 검색은 뉴스 위주
+  tavilyBodies = [];
+  altResults = [
+    { title: "블락파트너스 - 기업정보 | 투자, 매출", url: "https://open.example/company/1", content: "에어테크엔지니어링 매각 본입찰에 3곳 참여 소식", score: 0.9 },
+    { title: "에어테크엔지니어링 매각 본입찰 3곳 몰려", url: "https://open.example/a/7", content: "본입찰", score: 0.6 }
+  ];
+  r = await web.call("fetch_page", { url: "https://www.blocked.example/news/4", title: TITLE }, "t1", "agent");
+  ok(!r.isError && r.structuredContent.url === "https://open.example/a/7" && !/open\.example\/company\/1/.test(r.content[0].text), "제목이 겹치는 기사를 고르고 제목이 안 맞는 페이지는 후보에서 뺌");
+  ok(tavilyBodies[0] && tavilyBodies[0].topic === "news", "대체 기사 검색은 topic=news");
 
   // 5) title도 기억도 없으면 title 안내
   r = await web.call("fetch_page", { url: "https://www.blocked.example/news/3" }, "t1", "agent");
