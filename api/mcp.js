@@ -12,6 +12,7 @@
 //   헤더를 믿는 키 식별자는 TRUSTED_RELAY_LABELS(쉼표 구분, 기본 "relay")로 정한다.
 
 const web = require("../lib/web");
+const { dartViewerGuide } = require("../lib/dartguide");
 const vendor = require("../lib/vendor");
 
 const SERVER_INFO = { name: "web-reader-mcp", version: "1.0.0" };
@@ -47,6 +48,10 @@ async function callTool(params, caller, channel, label) {
     return { error: { code: -32602, message: `Unknown tool: ${name}` } };
   }
   const t0 = Date.now();
+  if (name === "fetch_page") {
+    const g = dartViewerGuide(params.arguments && params.arguments.url, channel);
+    if (g) { console.log(`[call] caller=${caller} tool=${name} ms=0 ok=false dart_guide`); return { result: g }; }
+  }
   try {
     const result = await web.call(name, (params && params.arguments) || {}, caller, channel);
     console.log(`[call] caller=${caller} tool=${name} ms=${Date.now() - t0} ok=${!result.isError}`);
