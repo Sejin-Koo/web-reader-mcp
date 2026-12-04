@@ -37,7 +37,7 @@
 
 - `lib/gvision.js`: 구글 Cloud Vision `DOCUMENT_TEXT_DETECTION`. 키는 환경변수 `GOOGLE_VISION_API_KEY`(값은 코드·문서에 적지 않음).
   요금은 1,000쪽당 1.5달러, 매월 처음 1,000쪽 무료. 이 서버가 쪽 수를 센다 — `gv:<YYYY-MM>`(월 합계), `gv:<YYYY-MM>:callers`(호출자별), 보관 400일.
-- 엔진 선택: `auto`(기본) — 무료 tesseract로 읽고 신뢰도가 `OCR_LOW_CONF`(기본 70) 미만인 쪽만 구글로 다시 읽는다. 단 이번 달 합계가 `GV_AUTO_LIMIT`(기본 1000 = 무료분) 미만일 때만.
+- 엔진 선택: `auto`(기본) — 무료 tesseract로 읽고 신뢰도가 `OCR_LOW_CONF`(기본 70) 미만인 쪽만 구글로 다시 읽는다. 단 이번 달 합계가 `GV_AUTO_LIMIT`(기본 = `GV_HARD_LIMIT` 5000쪽 — 2026-12-04 사용자 결정, 그 전에는 무료분 1000쪽) 미만일 때만. `prefer_google`(번역 서버 기본) — 그 한도 안이면 처음부터 구글.
   `google` — 처음부터 구글(호출자가 고른 경우, `GV_HARD_LIMIT` 기본 5000쪽에서 멈춤). `tesseract` — 무료만.
 - `fetch_page`: 인자 `ocr_engine`(auto·tesseract·google). 스캔 PDF 쪽 표시에 엔진(구글)을 붙인다. 그림 주소(PNG·JPEG·WEBP·BMP·TIFF·GIF)도 글자 인식해 읽는다.
 - 새 도구 `ocr_layout`: 그림 한 장(base64)의 줄·낱말 글과 위치 상자(픽셀)·신뢰도. `sparse=true`는 도식·차트처럼 글이 흩어진 그림. 번역 레이아웃 MCP가 스캔 쪽·그림 속 글자를 제자리에 바꿔 넣을 때 부른다.
