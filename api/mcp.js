@@ -14,8 +14,9 @@
 const web = require("../lib/web");
 const { dartViewerGuide } = require("../lib/dartguide");
 const vendor = require("../lib/vendor");
+const ocrtool = require("../lib/ocrtool");
 
-const SERVER_INFO = { name: "web-reader-mcp", version: "1.0.0" };
+const SERVER_INFO = { name: "web-reader-mcp", version: "1.1.0" };
 // @modelcontextprotocol/sdk 1.32.1 의 SUPPORTED_PROTOCOL_VERSIONS 와 같은 값으로 맞춘다
 const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 const LATEST = SUPPORTED[0];
@@ -43,6 +44,12 @@ async function callTool(params, caller, channel, label) {
   if (name === vendor.TOOL.name && ADMIN_LABELS.includes(label)) {
     try { return { result: await vendor.report((params && params.arguments) || {}) }; }
     catch (e) { return { result: { isError: true, content: [{ type: "text", text: `사용량 조회 오류: ${e.message}` }] } }; }
+  }
+  if (name === ocrtool.TOOL.name) {
+    const t0 = Date.now();
+    const result = await ocrtool.call((params && params.arguments) || {}, caller, channel);
+    console.log(`[call] caller=${caller} tool=${name} ms=${Date.now() - t0} ok=${!result.isError}`);
+    return { result };
   }
   if (!web.NAMES.includes(name)) {
     return { error: { code: -32602, message: `Unknown tool: ${name}` } };
@@ -81,7 +88,7 @@ async function handleMessage(m, caller, channel, label) {
     case "ping":
       return reply({ result: {} });
     case "tools/list":
-      return reply({ result: { tools: ADMIN_LABELS.includes(label) ? web.TOOLS.concat([vendor.TOOL]) : web.TOOLS } });
+      return reply({ result: { tools: (ADMIN_LABELS.includes(label) ? web.TOOLS.concat([vendor.TOOL]) : web.TOOLS).concat([ocrtool.TOOL]) } });
     case "tools/call":
       return reply(await callTool(m.params, caller, channel, label));
     default:
