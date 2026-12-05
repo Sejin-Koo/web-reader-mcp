@@ -43,6 +43,15 @@
 - 새 도구 `ocr_layout`: 그림 한 장(base64)의 줄·낱말 글과 위치 상자(픽셀)·신뢰도. `sparse=true`는 도식·차트처럼 글이 흩어진 그림. 번역 레이아웃 MCP가 스캔 쪽·그림 속 글자를 제자리에 바꿔 넣을 때 부른다.
 - 사용량: `web_vendor_usage`(current)의 요약 표에 'Google Vision 글자 인식' 행(이번 달 쪽 수·무료분 대비·월말 추정·예상 금액) — 운영 현황 대시보드가 같은 요약 표를 보여 준다.
 
+## PDF 표 다시 읽기 — LlamaParse (2026-12-05 사용자 결정)
+
+- `fetch_page`·변환 입구가 PDF 표 칸을 확실히 복원하지 못한 쪽(`[표 확인 필요]`)만 LlamaParse로 다시 읽어, 그 쪽 전체를 `[표 다시 읽음 — 쪽 N …] … [다시 읽음 끝]`으로 바꾼다(`lib/llamaparse.js` `reparse`, `lib/web.js` `reparseTables`). 새 도구는 없다 — 인자 `table_reparse`(auto 기본 · off · cost_effective · agentic).
+- 단계: 대상 쪽의 글이 적으면(쪽당 700자 미만 — 슬라이드·차트형) 상위(agentic, 쪽당 약 10크레딧), 아니면 표준(cost_effective, 약 3크레딧).
+- 무료 안에서만: 계정 잔액이 `LP_RESERVE`(기본 1,000크레딧) 아래로 내려가게 되면 부르지 않고 `[표 확인 필요]` 그대로. 한 번에 `LP_MAX_PAGES`(기본 12쪽), 기다림 `LP_WAIT_MS`(기본 60초), 끄기 `LP_TABLES=off`. 결과는 파일 해시로 24시간 보관(`lp:` 키).
+- 키: Vercel 환경변수 `LLAMA_CLOUD_API_KEY`. 잔액은 `web_vendor_usage` 요약의 'LlamaParse 문서 읽기' 행.
+- 실측: BMW 1분기 실적 슬라이드 4쪽(상위)·삼성전자 3분기 실적 자료 8쪽(표준, 한글) — 쪽 그림과 대조한 표(BMW 7쪽, 삼성 6·13쪽)의 값 일치. 상위 단계가 차트의 증감률을 빠뜨린 사례가 있어 '근거 숫자는 원문 대조' 문구를 붙인다.
+- 스캔 표의 칸 위치(granular_bboxes)는 일부 칸만 온다(한글 표 56칸 중 27칸, 긴 글 열은 빠짐) — 번역 서버 스캔 표 배치에는 쓰지 않는다.
+
 ## 글자 인식 기본 = prefer_google (2026-12-04 사용자 결정)
 
 - `fetch_page`(스캔 PDF·그림 주소)와 브라우저 변환 입구(`/api/convert`, 구글 사용량 호출자 `convert`)의 글자 인식 기본 엔진을 `auto` → `prefer_google`로 바꿈 — 번역 서버와 같다. 이번 달 구글 사용이 `GV_AUTO_LIMIT`(기본 = `GV_HARD_LIMIT` 5,000쪽, 처음 1,000쪽 무료) 안이면 쪽마다 구글로 먼저 읽고, 넘거나 구글이 실패하면 무료 인식(tesseract).
