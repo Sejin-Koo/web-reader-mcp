@@ -21,7 +21,7 @@ KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
@@ -116,19 +116,31 @@ class H(BaseHTTPRequestHandler):
                          "converted_failed": STATS["failed"],
                          "uptime_s": int(time.time() - STATS["started"])})
 
+    def _drain(self, n):
+        # 응답 전에 본문을 끝까지 읽어 둔다 — 덜 읽고 답하면 구글 앞단이 연결을 끊어 401 대신 502가 간다(2026-12-13 실측)
+        left = n
+        while left > 0:
+            chunk = self.rfile.read(min(left, 1024 * 1024))
+            if not chunk:
+                break
+            left -= len(chunk)
+
     def do_POST(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BYTES:
+            self._drain(n)
+            if not self._gate(q):
+                return
+            return self._json(413, {"error": "파일이 너무 큼(%d바이트 초과)" % MAX_BYTES})
+        buf = self.rfile.read(n) if n > 0 else b""
         if not self._gate(q):
             return
         if u.path.rstrip("/") not in ("/convert", ""):
             return self._json(404, {"error": "not found"})
-        n = int(self.headers.get("Content-Length") or 0)
         if n <= 0:
             return self._json(400, {"error": "본문(파일)이 비어 있음"})
-        if n > MAX_BYTES:
-            return self._json(413, {"error": "파일이 너무 큼(%d바이트 초과)" % MAX_BYTES})
-        buf = self.rfile.read(n)
         name = (q.get("name") or [""])[0]
         kind = kind_of(buf, name)
         if not kind:
