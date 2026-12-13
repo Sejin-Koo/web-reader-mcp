@@ -12,6 +12,8 @@
 //   헤더를 믿는 키 식별자는 TRUSTED_RELAY_LABELS(쉼표 구분, 기본 "relay")로 정한다.
 
 const web = require("../lib/web");
+const usage = require("../lib/usage");
+const imgcount = require("../lib/imgcount");
 const { dartViewerGuide } = require("../lib/dartguide");
 const vendor = require("../lib/vendor");
 const ocrtool = require("../lib/ocrtool");
@@ -49,6 +51,7 @@ async function callTool(params, caller, channel, label) {
     const t0 = Date.now();
     const result = await ocrtool.call((params && params.arguments) || {}, caller, channel);
     console.log(`[call] caller=${caller} tool=${name} ms=${Date.now() - t0} ok=${!result.isError}`);
+    if (channel === "account" && usage.configured()) await imgcount.record(usage.pipeline, usage.kstDate(), caller, "account", "web-reader", name, result && result.content);
     return { result };
   }
   if (!web.NAMES.includes(name)) {
@@ -62,6 +65,8 @@ async function callTool(params, caller, channel, label) {
   try {
     const result = await web.call(name, (params && params.arguments) || {}, caller, channel);
     console.log(`[call] caller=${caller} tool=${name} ms=${Date.now() - t0} ok=${!result.isError}`);
+    // 계정에서 부른 결과의 그림 장수·추정 토큰(업무 에이전트 경유분은 중계 서버가 센다 — 2026-12-13)
+    if (channel === "account" && usage.configured()) await imgcount.record(usage.pipeline, usage.kstDate(), caller, "account", "web-reader", name, result && result.content);
     return { result };
   } catch (e) {
     console.log(`[call] caller=${caller} tool=${name} ms=${Date.now() - t0} fail=${e.message}`);
