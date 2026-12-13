@@ -118,3 +118,16 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
   assert.ok(/\[시트 위 도형·글상자 글\]\n- 신청\n- 심사/.test(xr.text) && /- 신청 → 심사/.test(xr.text), xr.text);
   console.log("doc-images (smartart·shapes) ok");
 })().catch(e => { console.error(e); process.exit(1); });
+// HWPX 수식·연결선(구조는 python-hwpx 시료로 확인)
+(async () => {
+  const h = new JSZip();
+  h.file("mimetype", "application/hwp+zip");
+  h.file("Contents/content.hpf", `<opf:package/>`);
+  h.file("Contents/section0.xml", `<hs:sec><hp:p><hp:run><hp:t>식</hp:t><hp:equation><hp:script>{n+1} choose {k-1}</hp:script></hp:equation><hp:t>끝</hp:t></hp:run></hp:p>
+    <hp:p><hp:run><hp:rect id="1" instid="11"><hp:drawText><hp:subList><hp:p><hp:run><hp:t>신청</hp:t></hp:run></hp:p></hp:subList></hp:drawText></hp:rect><hp:ellipse id="2" instid="12"></hp:ellipse>
+    <hp:connectLine id="3"><hp:lineShape headStyle="NORMAL" tailStyle="ARROW"/><hp:startPt subjectIDRef="11"/><hp:endPt subjectIDRef="12"/></hp:connectLine></hp:run></hp:p></hs:sec>`);
+  const r = await docs.fileToText(await h.generateAsync({ type: "nodebuffer" }));
+  assert.ok(/식 \[수식: \{n\+1\} choose \{k-1\}\] 끝/.test(r.text), r.text);
+  assert.ok(/- 신청 → 타원 1\(글 없음\)/.test(r.text), r.text);
+  console.log("doc-images (hwpx equation·links) ok");
+})().catch(e => { console.error(e); process.exit(1); });
