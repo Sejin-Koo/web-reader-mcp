@@ -25,7 +25,7 @@ KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
@@ -193,8 +193,13 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
-        if not self._gate(parse_qs(u.query)):
+        q = parse_qs(u.query)
+        if not self._gate(q):
             return
+        # ?reload_fonts=1 — 드라이브 글꼴 폴더에 글꼴을 더 넣은 뒤 서버를 다시 배포하지 않고 다시 받게 한다
+        if (q.get("reload_fonts") or [""])[0] == "1" and FONTS.get("state") != "loading":
+            FONTS_READY.clear()
+            threading.Thread(target=load_fonts, daemon=True).start()
         self._json(200, {"ok": True, "service": "hwp-render", "version": VERSION,
                          "h2orestart": H2O_VERSION, "converted_ok": STATS["ok"],
                          "converted_failed": STATS["failed"], "fonts": FONTS,
