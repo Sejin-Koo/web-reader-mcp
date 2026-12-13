@@ -3,7 +3,7 @@
 한글(HWP·HWPX) 첨부를 PDF로 바꾸는 작은 서버. 웹 읽기 서버의 `fetch_page(pdf_pages)`가 한글 첨부의 쪽 그림을 만들 때 부른다.
 
 - 구성: Debian trixie + LibreOffice(Writer) + H2Orestart 0.9.0(한글 문서를 여는 LibreOffice 확장, GPL-3.0) + Noto CJK·나눔 글꼴
-- 글꼴: 함초롬·바탕·굴림·돋움·맑은 고딕은 설치할 수 없어 Noto Serif/Sans CJK KR로 바꿔 그린다(`fonts-ko.conf`). 줄바꿈 위치가 한글 프로그램과 조금 다를 수 있다.
+- 글꼴(1.1.0, 2026-12-13): 서버가 켜질 때 사용자 구글 드라이브 '글꼴' 폴더(`HWP_FONT_FOLDER`)의 .ttf·.ttc·.otf를 받아 `/usr/share/fonts/drive`에 설치한다(이름에 `_sub`가 든 차트용 일부 글자 글꼴은 제외, MD5 확인, 4개씩 동시). 폴더는 Cloud Run 서비스 계정(`<프로젝트 번호>-compute@developer.gserviceaccount.com`)에 '뷰어'로 공유하고, 프로젝트에서 Google Drive API를 켜 둔다. 토큰은 메타데이터 서버에서 받으므로 키가 없다. 글꼴 파일은 저장소·이미지에 넣지 않는다(윈도우·한컴 글꼴). 켜진 직후 첫 변환은 글꼴을 다 받을 때까지(최대 60초) 기다린다. 폴더에 없는 글꼴(함초롬 등)은 `fonts-ko.conf`가 정한 다음 순위(함초롬바탕 → 한컴바탕 → Noto Serif CJK KR 등)로 그린다 — 별칭은 `accept`(원본이 있으면 원본이 먼저)로 둔다(`prefer`는 원본이 있어도 대체 글꼴이 먼저 잡힘 — 2026-12-13 fc-match 실측). 상태는 `GET /?k=`의 `fonts`.
 - 배포: Cloud Run '저장소 연결'(Cloud Build 트리거). 소스 위치 `/cloudrun-hwp/Dockerfile`, 포함 파일 필터 `cloudrun-hwp/**`. 이 폴더가 바뀔 때만 빌드한다.
 - 설정: 지역 us-central1, 메모리 2GiB, CPU 1, 인스턴스당 동시 요청 1, 최대 인스턴스 3, 요청 제한 120초, 환경변수 `HWP_RENDER_KEYS`(게이트키, 쉼표 구분).
 
