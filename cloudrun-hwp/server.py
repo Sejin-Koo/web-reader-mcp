@@ -25,7 +25,7 @@ KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
@@ -93,6 +93,13 @@ def load_fonts():
                 break
         want = [f for f in files if re.search(r"\.(ttf|ttc|otf)$", f["name"], re.I) and not FONT_SKIP.search(f["name"])]
         os.makedirs(FONT_DIR, exist_ok=True)
+        keep = set(re.sub(r"[^\w.\-]", "_", f["name"]) for f in want)
+        for old in os.listdir(FONT_DIR):  # 폴더에서 지운 글꼴은 다시 받을 때(reload_fonts) 서버에서도 지운다
+            if old not in keep:
+                try:
+                    os.remove(os.path.join(FONT_DIR, old))
+                except OSError:
+                    pass
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
             sizes = list(ex.map(lambda f: _get_font(f, tok), want))
         subprocess.run(["fc-cache", "-f", FONT_DIR], check=False,
