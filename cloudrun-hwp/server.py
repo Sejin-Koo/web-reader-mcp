@@ -6,8 +6,11 @@ GET  /?k=<gate key>                                                  -> status J
 LibreOffice + H2Orestart (Java extension). One conversion at a time per instance
 (Cloud Run concurrency 1); a lock guards the shared LibreOffice profile anyway.
 """
+import concurrent.futures
+import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -15,16 +18,96 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
+import urllib.request
 
 KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k.strip()]
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
+
+# 원본 글꼴(맑은 고딕·바탕·굴림·한컴바탕·HY헤드라인M 등) — 사용자 구글 드라이브 '글꼴' 폴더를 Cloud Run 서비스 계정에 '뷰어'로
+# 공유해 두고, 서버가 켜질 때 받아 설치한다(키 없음: 메타데이터 서버의 서비스 계정 토큰). 글꼴 파일은 저장소·이미지에 넣지 않는다.
+FONT_FOLDER = os.environ.get("HWP_FONT_FOLDER", "1PFDwUUOO1nJW8irOQlMaz5ZtqdQiZMMg")
+FONT_DIR = os.environ.get("HWP_FONT_DIR", "/usr/share/fonts/drive")
+FONT_SKIP = re.compile(r"_sub", re.I)  # 차트용 일부 글자 글꼴(…_sub_chart.ttf)은 글자가 빠져 있어 쓰지 않는다
+FONTS = {"state": "idle", "files": 0, "mb": 0.0, "seconds": None, "error": None, "account": None}
+FONTS_READY = threading.Event()
+META = "http://metadata.google.internal/computeMetadata/v1/"
+
+
+def _meta(path):
+    req = urllib.request.Request(META + path, headers={"Metadata-Flavor": "Google"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return r.read().decode()
+
+
+def _drive(url, tok, timeout=60):
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + tok})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def _get_font(f, tok):
+    dst = os.path.join(FONT_DIR, re.sub(r"[^\w.\-]", "_", f["name"]))
+    last = None
+    for _ in range(3):
+        try:
+            b = _drive("https://www.googleapis.com/drive/v3/files/%s?alt=media" % f["id"], tok, 120)
+            if f.get("md5Checksum") and hashlib.md5(b).hexdigest() != f["md5Checksum"]:
+                raise ValueError("MD5 불일치")
+            with open(dst, "wb") as o:
+                o.write(b)
+            return len(b)
+        except Exception as e:  # noqa: BLE001
+            last = e
+    raise RuntimeError("%s: %s" % (f["name"], last))
+
+
+def load_fonts():
+    t0 = time.time()
+    FONTS["state"] = "loading"
+    try:
+        try:
+            FONTS["account"] = _meta("instance/service-accounts/default/email")
+            tok = json.loads(_meta("instance/service-accounts/default/token?scopes="
+                                   + quote("https://www.googleapis.com/auth/drive.readonly")))["access_token"]
+        except Exception as e:  # noqa: BLE001 — 메타데이터 서버가 없으면(로컬 시험) 대체 글꼴로만 그린다
+            FONTS.update(state="skipped", error="서비스 계정 토큰 없음(%s)" % str(e)[:80])
+            return
+        files, page = [], None
+        while True:
+            q = quote("'%s' in parents and trashed = false" % FONT_FOLDER)
+            url = ("https://www.googleapis.com/drive/v3/files?q=%s&pageSize=200"
+                   "&fields=nextPageToken,files(id,name,size,md5Checksum)" % q)
+            if page:
+                url += "&pageToken=" + quote(page)
+            j = json.loads(_drive(url, tok))
+            files += j.get("files", [])
+            page = j.get("nextPageToken")
+            if not page:
+                break
+        want = [f for f in files if re.search(r"\.(ttf|ttc|otf)$", f["name"], re.I) and not FONT_SKIP.search(f["name"])]
+        os.makedirs(FONT_DIR, exist_ok=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            sizes = list(ex.map(lambda f: _get_font(f, tok), want))
+        subprocess.run(["fc-cache", "-f", FONT_DIR], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        FONTS.update(state="ready", files=len(want), mb=round(sum(sizes) / 1048576, 1),
+                     names=sorted(f["name"] for f in want))
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        if "403" in msg:
+            msg += " — 구글 클라우드 프로젝트에서 Google Drive API를 켰는지, 글꼴 폴더를 서비스 계정에 공유했는지 확인"
+        FONTS.update(state="error", error=msg[:300])
+    finally:
+        FONTS["seconds"] = round(time.time() - t0, 1)
+        print("[fonts] %s" % json.dumps(FONTS, ensure_ascii=False), flush=True)
+        FONTS_READY.set()
 
 
 def key_label(k):
@@ -53,6 +136,7 @@ def kill_office():
 
 
 def convert(buf, kind):
+    FONTS_READY.wait(timeout=60)  # 켜진 직후 첫 변환은 원본 글꼴을 다 받을 때까지 기다린다
     work = tempfile.mkdtemp(prefix="hwp_")
     try:
         src = os.path.join(work, "in." + kind)
@@ -113,7 +197,7 @@ class H(BaseHTTPRequestHandler):
             return
         self._json(200, {"ok": True, "service": "hwp-render", "version": VERSION,
                          "h2orestart": H2O_VERSION, "converted_ok": STATS["ok"],
-                         "converted_failed": STATS["failed"],
+                         "converted_failed": STATS["failed"], "fonts": FONTS,
                          "uptime_s": int(time.time() - STATS["started"])})
 
     def _drain(self, n):
@@ -165,4 +249,5 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
     print("hwp-render %s listening on %d (keys=%d)" % (VERSION, port, len(KEYS)), flush=True)
+    threading.Thread(target=load_fonts, daemon=True).start()
     ThreadingHTTPServer(("", port), H).serve_forever()
