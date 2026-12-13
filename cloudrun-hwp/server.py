@@ -25,7 +25,7 @@ KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
@@ -97,8 +97,13 @@ def load_fonts():
             sizes = list(ex.map(lambda f: _get_font(f, tok), want))
         subprocess.run(["fc-cache", "-f", FONT_DIR], check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        fam = {}
+        for f in want:  # 파일마다 글꼴 이름(한글 문서가 부르는 이름) — 같은 글꼴이 두 파일로 들어 있는지 확인용
+            fn = os.path.join(FONT_DIR, re.sub(r"[^\w.\-]", "_", f["name"]))
+            r = subprocess.run(["fc-scan", "--format", "%{family}|%{style}\n", fn], capture_output=True, text=True)
+            fam[f["name"]] = sorted(set(x for x in r.stdout.strip().splitlines() if x))[:6]
         FONTS.update(state="ready", files=len(want), mb=round(sum(sizes) / 1048576, 1),
-                     names=sorted(f["name"] for f in want))
+                     names=sorted(f["name"] for f in want), families=fam)
     except Exception as e:  # noqa: BLE001
         msg = str(e)
         if "403" in msg:
