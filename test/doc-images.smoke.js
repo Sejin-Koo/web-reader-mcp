@@ -89,3 +89,32 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
   assert.ok(/\[차트 1 — 세로 막대: 연도별 실적\]/.test(r.text) && /\| 2024 \| 120 \| 15 \|/.test(r.text), r.text);
   console.log("doc-images (hwpx chart) ok");
 })().catch(e => { console.error(e); process.exit(1); });
+// SmartArt 글(계층)·엑셀 도형 글·연결선
+(async () => {
+  const data = `<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst>
+    <dgm:pt modelId="0" type="doc"><dgm:t><a:p><a:r><a:t></a:t></a:r></a:p></dgm:t></dgm:pt>
+    <dgm:pt modelId="1"><dgm:t><a:p><a:r><a:t>대표이사</a:t></a:r></a:p></dgm:t></dgm:pt>
+    <dgm:pt modelId="2"><dgm:t><a:p><a:r><a:t>경영지원</a:t></a:r></a:p></dgm:t></dgm:pt>
+    <dgm:pt modelId="3"><dgm:t><a:p><a:r><a:t>기술사업</a:t></a:r></a:p></dgm:t></dgm:pt>
+    <dgm:pt modelId="9" type="pres"/><dgm:pt modelId="8" type="parTrans"/></dgm:ptLst><dgm:cxnLst>
+    <dgm:cxn modelId="20" srcId="0" destId="1" srcOrd="0"/><dgm:cxn modelId="21" srcId="1" destId="3" srcOrd="1"/><dgm:cxn modelId="22" srcId="1" destId="2" srcOrd="0"/><dgm:cxn modelId="23" type="presOf" srcId="2" destId="9"/></dgm:cxnLst></dgm:dataModel>`;
+  const z = new JSZip();
+  z.file("[Content_Types].xml", "<Types/>");
+  z.file("word/document.xml", `<w:document><w:body><w:p><w:r><w:t>조직</w:t></w:r></w:p><w:p><w:r><w:drawing><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds r:dm="rId3" r:lo="rId4" r:qs="rId5" r:cs="rId6"/></a:graphicData></a:graphic></w:drawing></w:r></w:p></w:body></w:document>`);
+  z.file("word/_rels/document.xml.rels", `<Relationships><Relationship Id="rId3" Target="diagrams/data1.xml"/></Relationships>`);
+  z.file("word/diagrams/data1.xml", data);
+  const r = await docs.fileToText(await z.generateAsync({ type: "nodebuffer" }));
+  assert.ok(/\[도식 1 — SmartArt 글/.test(r.text) && /- 대표이사\n  - 경영지원\n  - 기술사업/.test(r.text), r.text);
+  assert.ok(r.notes.some(n => /SmartArt\(도식\) 1개/.test(n)));
+  // 엑셀: 시트 위 도형 글과 연결선
+  const x = new JSZip();
+  x.file("[Content_Types].xml", "<Types/>");
+  x.file("xl/workbook.xml", `<workbook><sheets><sheet name="흐름" r:id="rId1"/></sheets></workbook>`);
+  x.file("xl/_rels/workbook.xml.rels", `<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`);
+  x.file("xl/worksheets/sheet1.xml", `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>절차</t></is></c></row></sheetData><drawing r:id="rId1"/></worksheet>`);
+  x.file("xl/worksheets/_rels/sheet1.xml.rels", `<Relationships><Relationship Id="rId1" Target="../drawings/drawing1.xml"/></Relationships>`);
+  x.file("xl/drawings/drawing1.xml", `<xdr:wsDr><xdr:twoCellAnchor><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="2" name="a"/></xdr:nvSpPr><xdr:txBody><a:p><a:r><a:t>신청</a:t></a:r></a:p></xdr:txBody></xdr:sp></xdr:twoCellAnchor><xdr:twoCellAnchor><xdr:sp><xdr:nvSpPr><xdr:cNvPr id="3" name="b"/></xdr:nvSpPr><xdr:txBody><a:p><a:r><a:t>심사</a:t></a:r></a:p></xdr:txBody></xdr:sp></xdr:twoCellAnchor><xdr:twoCellAnchor><xdr:cxnSp><xdr:nvCxnSpPr><xdr:cNvPr id="4" name="c"/><xdr:cNvCxnSpPr><a:stCxn id="2" idx="3"/><a:endCxn id="3" idx="1"/></xdr:cNvCxnSpPr></xdr:nvCxnSpPr><xdr:spPr><a:ln><a:tailEnd type="arrow"/></a:ln></xdr:spPr></xdr:cxnSp></xdr:twoCellAnchor></xdr:wsDr>`);
+  const xr = await docs.fileToText(await x.generateAsync({ type: "nodebuffer" }));
+  assert.ok(/\[시트 위 도형·글상자 글\]\n- 신청\n- 심사/.test(xr.text) && /- 신청 → 심사/.test(xr.text), xr.text);
+  console.log("doc-images (smartart·shapes) ok");
+})().catch(e => { console.error(e); process.exit(1); });
