@@ -95,4 +95,4 @@
 
 `cloudrun-hwp/`는 Vercel이 아니라 구글 Cloud Run에 따로 배포하는 한글→PDF 변환 서버다(`.vercelignore`로 Vercel 배포에서 뺌). 자세한 것은 `cloudrun-hwp/README.md`.
 
-- `fetch_page` 한글 쪽 그림(2026-12-13): HWP·HWPX 주소(압축 묶음 안 한글 포함)에 `pdf_pages`를 주면 Cloud Run 변환 서버(`HWP_RENDER_URL`, 기본 `https://hwp-render-776898336612.us-central1.run.app`)에 파일을 보내 PDF를 받고, PDF 쪽 그림과 같은 방법으로 그려 돌려준다(한 번에 3쪽). 열쇠는 `HWP_RENDER_KEY`, 없으면 `OFFICE_RENDER_KEY`(같은 웹 읽기 서버용 값 — 변환 서버 `HWP_RENDER_KEYS`에 등록). 한글 글꼴은 Noto CJK로 바뀌어 줄바꿈·쪽 나눔이 조금 다를 수 있다. 암호·배포용 문서는 변환되지 않는다(422).
+- `fetch_page` 한글 쪽 그림(2026-12-13): HWP·HWPX 주소(압축 묶음 안 한글 포함)에 `pdf_pages`를 주면 Cloud Run 변환 서버(`HWP_RENDER_URL`, 기본 `https://hwp-render-776898336612.us-central1.run.app`)에 파일을 보내 PDF를 받고, PDF 쪽 그림과 같은 방법으로 그려 돌려준다(한 번에 3쪽). 열쇠는 `HWP_RENDER_KEY`, 없으면 `OFFICE_RENDER_KEY`(같은 웹 읽기 서버용 값 — 변환 서버 `HWP_RENDER_KEYS`에 등록). 글꼴은 변환 서버가 켜질 때 사용자 드라이브 '글꼴' 폴더에서 받은 원본(맑은 고딕·바탕·굴림·돋움·한컴바탕·휴먼명조·HY헤드라인M, cloudrun-hwp 1.1.x)으로, 없는 글꼴(함초롬 등)은 Noto CJK 등으로 그린다. 암호·배포용 문서는 변환되지 않는다(422).
