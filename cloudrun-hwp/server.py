@@ -1,4 +1,5 @@
-"""HWP/HWPX -> PDF converter for web-reader-mcp (Cloud Run).
+"""HWP/HWPX -> PDF converter for web-reader-mcp (Cloud Run). 1.2.0: also DOCX/XLSX/PPTX(+DOC/XLS/PPT) as the
+LibreOffice fallback of office-render-mcp when the Microsoft (OneDrive) conversion fails.
 
 POST /convert?k=<gate key>&name=<file name>   body: raw file bytes  -> application/pdf
 GET  /?k=<gate key>                                                  -> status JSON
@@ -8,6 +9,7 @@ LibreOffice + H2Orestart (Java extension). One conversion at a time per instance
 """
 import concurrent.futures
 import hashlib
+import io
 import json
 import os
 import re
@@ -25,7 +27,7 @@ KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.1.3"
+VERSION = "1.2.0"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
@@ -129,16 +131,35 @@ def key_label(k):
     return parts[1] if k.startswith("plk_") and len(parts) > 2 else k[:8] + "…"
 
 
+OFFICE_EXT = ("docx", "xlsx", "pptx", "doc", "xls", "ppt")
+
+
 def kind_of(buf, name):
-    if buf[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
-        return "hwp"
-    if buf[:2] == b"PK":
-        return "hwpx"
+    """한글(hwp·hwpx)과, Office 화면 확인 서버가 마이크로소프트 변환에 실패했을 때 대신 그릴 워드·엑셀·PPT(1.2.0)."""
     low = (name or "").lower()
-    if low.endswith(".hwpx"):
-        return "hwpx"
-    if low.endswith(".hwp"):
-        return "hwp"
+    ext = low.rsplit(".", 1)[-1] if "." in low else ""
+    if buf[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        if b"HWP Document File" in buf:
+            return "hwp"
+        return ext if ext in ("doc", "xls", "ppt") else ("hwp" if ext == "hwp" else None)
+    if buf[:2] == b"PK":
+        head = buf[:400]
+        if b"application/hwp+zip" in head:
+            return "hwpx"
+        try:
+            import zipfile
+            names = zipfile.ZipFile(io.BytesIO(buf)).namelist()
+        except Exception:  # noqa: BLE001
+            names = []
+        if any(n.startswith("word/") for n in names):
+            return "docx"
+        if any(n.startswith("xl/") for n in names):
+            return "xlsx"
+        if any(n.startswith("ppt/") for n in names):
+            return "pptx"
+        if any(n.startswith("Contents/") for n in names):
+            return "hwpx"
+        return None
     return None
 
 
@@ -245,7 +266,7 @@ class H(BaseHTTPRequestHandler):
         name = (q.get("name") or [""])[0]
         kind = kind_of(buf, name)
         if not kind:
-            return self._json(415, {"error": "한글(HWP·HWPX) 파일이 아님"})
+            return self._json(415, {"error": "한글(HWP·HWPX)·워드·엑셀·PPT 파일이 아님"})
         with LOCK:
             pdf, why, secs = convert(buf, kind)
         if pdf is None:

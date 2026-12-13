@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 HOME=/tmp \
 ARG H2O_SHA256=3d7e14753931e3d775e6b6bb2346dcf6c79386cf7eaf6360d12825cb58514708
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libreoffice-writer-nogui libreoffice-java-common default-jre-headless \
+      libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-java-common default-jre-headless \
       fonts-noto-cjk fonts-nanum fonts-dejavu-core fontconfig \
       python3 procps curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
