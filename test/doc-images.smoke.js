@@ -55,3 +55,37 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
   assert.strictEqual((await docs.zipEntry(ob, "1")).name, "사진.png");
   console.log("doc-images (archive) ok");
 })().catch(e => { console.error(e); process.exit(1); });
+// 차트 값: 워드 본문 차트(값 저장), 여러 단계 항목, 분산형, 값 없는 차트
+(async () => {
+  const fs = require("fs"), path = require("path");
+  const col = fs.readFileSync(path.join(__dirname, "fixtures", "chart-col.xml"), "utf8");
+  const ml = `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:chart><c:plotArea><c:lineChart><c:ser><c:tx><c:v>점유율</c:v></c:tx><c:cat><c:multiLvlStrRef><c:multiLvlStrCache><c:ptCount val="3"/><c:lvl><c:pt idx="0"><c:v>상</c:v></c:pt><c:pt idx="1"><c:v>하</c:v></c:pt><c:pt idx="2"><c:v>상</c:v></c:pt></c:lvl><c:lvl><c:pt idx="0"><c:v>2024</c:v></c:pt><c:pt idx="2"><c:v>2025</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat><c:val><c:numRef><c:numCache><c:formatCode>0.0%</c:formatCode><c:pt idx="0"><c:v>0.123</c:v></c:pt><c:pt idx="1"><c:v>0.2</c:v></c:pt><c:pt idx="2"><c:v>0.25</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:lineChart><c:valAx><c:title><c:tx><c:rich><a:p><a:r><a:t>점유율(%)</a:t></a:r></a:p></c:rich></c:tx></c:title></c:valAx></c:plotArea></c:chart></c:chartSpace>`;
+  const sc = `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:scatterChart><c:ser><c:tx><c:v>점</c:v></c:tx><c:xVal><c:numLit><c:pt idx="0"><c:v>1.5</c:v></c:pt><c:pt idx="1"><c:v>2</c:v></c:pt></c:numLit></c:xVal><c:yVal><c:numLit><c:pt idx="0"><c:v>10</c:v></c:pt><c:pt idx="1"><c:v>20</c:v></c:pt></c:numLit></c:yVal></c:ser></c:scatterChart></c:plotArea></c:chart></c:chartSpace>`;
+  const nov = `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart><c:plotArea><c:barChart><c:barDir val="bar"/><c:ser><c:val><c:numRef><c:f>Sheet1!$B$2:$B$3</c:f></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>`;
+  const z = new JSZip();
+  z.file("[Content_Types].xml", "<Types/>");
+  z.file("word/document.xml", `<w:document><w:body><w:p><w:r><w:t>실적</w:t></w:r></w:p>` + [1, 2, 3, 4].map(i => `<w:p><w:r><w:drawing><c:chart r:id="rId${i}"/></w:drawing></w:r></w:p>`).join("") + `</w:body></w:document>`);
+  z.file("word/_rels/document.xml.rels", `<Relationships>${[1, 2, 3, 4].map(i => `<Relationship Id="rId${i}" Target="charts/chart${i}.xml"/>`).join("")}</Relationships>`);
+  z.file("word/charts/chart1.xml", col); z.file("word/charts/chart2.xml", ml); z.file("word/charts/chart3.xml", sc); z.file("word/charts/chart4.xml", nov);
+  const r = await docs.fileToText(await z.generateAsync({ type: "nodebuffer" }));
+  assert.ok(/\[차트 1 — 세로 막대: 연도별 실적\]/.test(r.text), r.text);
+  assert.ok(/\| 2025 \| 150\.5 \| -3 \|/.test(r.text), r.text);
+  assert.ok(/\[차트 2 — 꺾은선 \(축 제목: 점유율\(%\)\)\]/.test(r.text), r.text);
+  assert.ok(/\| 2024 · 하 \| 20\.0% \|/.test(r.text) && /\| 2024 · 상 \| 12\.3% \|/.test(r.text), r.text);
+  assert.ok(/\| X \| 점 \|/.test(r.text) && /\| 1\.5 \| 10 \|/.test(r.text), r.text);
+  assert.ok(/\[차트 4 — 가로 막대\] \(파일에 저장된 값 없음\)/.test(r.text), r.text);
+  assert.ok(r.notes.some(n => /차트 4개 — 3개는 파일에 저장된/.test(n) && /1개는 파일에 저장된 값이 없어/.test(n)), r.notes.join("\n"));
+  console.log("doc-images (charts) ok");
+})().catch(e => { console.error(e); process.exit(1); });
+// HWPX 차트(hp:chart chartIDRef → 꾸러미 안 chartSpace) — 구조 가정 시험(실물 HWPX 차트로는 아직 확인 못 함)
+(async () => {
+  const fs = require("fs"), path = require("path");
+  const h = new JSZip();
+  h.file("mimetype", "application/hwp+zip");
+  h.file("Contents/content.hpf", `<opf:package/>`);
+  h.file("Contents/section0.xml", `<hs:sec><hp:p><hp:run><hp:t>차트</hp:t></hp:run></hp:p><hp:p><hp:run><hp:chart chartIDRef="Chart/chart1.xml"/></hp:run></hp:p></hs:sec>`);
+  h.file("Chart/chart1.xml", fs.readFileSync(path.join(__dirname, "fixtures", "chart-col.xml"), "utf8"));
+  const r = await docs.fileToText(await h.generateAsync({ type: "nodebuffer" }));
+  assert.ok(/\[차트 1 — 세로 막대: 연도별 실적\]/.test(r.text) && /\| 2024 \| 120 \| 15 \|/.test(r.text), r.text);
+  console.log("doc-images (hwpx chart) ok");
+})().catch(e => { console.error(e); process.exit(1); });
