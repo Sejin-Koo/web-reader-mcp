@@ -19,5 +19,9 @@ const { fileToText } = require("../lib/docs");
   let ok = 0, bad = 0;
   for (const [k, s] of want) { if (t.includes(s)) ok++; else { bad++; console.log("  실패", k, "—", s); } }
   for (const s of ["변경 추적 2건", "숨김 글자 1곳", "체크박스 5개", "수식 2개", "메모 1개", "워터마크(대외비)"]) { if (n.includes(s)) ok++; else { bad++; console.log("  안내 없음", s); } }
+  // 제목 스타일에 걸린 자동 번호(styles.xml numPr + 번호 수준의 pStyle)
+  const r2 = await fileToText(fs.readFileSync(path.join(__dirname, "fixtures", "docx-stylenum.docx")), "docx-stylenum.docx");
+  const exp = "1. 개요\n본문 1\n1.1 배경\n본문 2\n1.2 현황\n2. 분석\n1. 첫째 항목\n2. 둘째 항목\n3. 결론";
+  if (r2.text.trim() === exp) ok++; else { bad++; console.log("  실패 제목 스타일 번호 —", JSON.stringify(r2.text)); }
   console.log(`통과 ${ok} / 실패 ${bad}`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
