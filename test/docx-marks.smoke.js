@@ -22,6 +22,7 @@ const { fileToText } = require("../lib/docs");
   // 제목 스타일에 걸린 자동 번호(styles.xml numPr + 번호 수준의 pStyle)
   const r2 = await fileToText(fs.readFileSync(path.join(__dirname, "fixtures", "docx-stylenum.docx")), "docx-stylenum.docx");
   const exp = "1. 개요\n본문 1\n1.1 배경\n본문 2\n1.2 현황\n2. 분석\n1. 첫째 항목\n2. 둘째 항목\n3. 결론";
-  if (r2.text.trim() === exp) ok++; else { bad++; console.log("  실패 제목 스타일 번호 —", JSON.stringify(r2.text)); }
+  const body2 = r2.text.replace(/^\[문서 속성[^\]]*\][\s\S]*?\n\n/, "").trim(); // 문서 속성 머리 블록(2026-12-15)은 빼고 비교
+  if (body2 === exp) ok++; else { bad++; console.log("  실패 제목 스타일 번호 —", JSON.stringify(r2.text)); }
   console.log(`통과 ${ok} / 실패 ${bad}`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
