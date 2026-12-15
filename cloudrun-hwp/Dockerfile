@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 HOME=/tmp \
 ARG H2O_SHA256=3d7e14753931e3d775e6b6bb2346dcf6c79386cf7eaf6360d12825cb58514708
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-java-common default-jre-headless \
+      libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-math-nogui libreoffice-java-common default-jre-headless \
       fonts-noto-cjk fonts-nanum fonts-dejavu-core fontconfig \
       python3 procps curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -22,12 +22,13 @@ COPY fonts-ko.conf /etc/fonts/conf.d/64-hwp-ko.conf
 RUN fc-cache -f
 
 WORKDIR /app
-COPY server.py warmup.hwpx ./
+COPY server.py warmup.hwpx warmup-eq.hwpx ./
 
-# LibreOffice 사용자 설정을 이미지에 미리 만들어 첫 변환을 빠르게 한다(한글 확장까지 한 번 불러 둠)
+# LibreOffice 사용자 설정을 이미지에 미리 만들어 첫 변환을 빠르게 한다(한글 확장까지 한 번 불러 둠).
+# warmup-eq.hwpx는 수식 개체가 든 한글 문서 — LibreOffice Math가 없으면 H2Orestart가 문서 전체를 못 열어 빌드가 여기서 실패한다(2026-12-15).
 RUN soffice -env:UserInstallation=file://${LO_PROFILE} --headless --norestore \
-      --convert-to pdf --outdir /tmp /app/warmup.hwpx \
- && test -s /tmp/warmup.pdf && rm -f /tmp/warmup.pdf
+      --convert-to pdf --outdir /tmp /app/warmup.hwpx /app/warmup-eq.hwpx \
+ && test -s /tmp/warmup.pdf && test -s /tmp/warmup-eq.pdf && rm -f /tmp/warmup.pdf /tmp/warmup-eq.pdf
 
 EXPOSE 8080
 CMD ["python3", "/app/server.py"]
