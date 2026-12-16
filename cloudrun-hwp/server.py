@@ -27,7 +27,7 @@ KEYS = [k.strip() for k in os.environ.get("HWP_RENDER_KEYS", "").split(",") if k
 MAX_BYTES = int(os.environ.get("HWP_MAX_BYTES", str(30 * 1024 * 1024)))
 TIMEOUT = int(os.environ.get("HWP_TIMEOUT", "100"))
 PROFILE = os.environ.get("LO_PROFILE", "/opt/lo-profile")
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 H2O_VERSION = os.environ.get("H2O_VERSION", "?")
 LOCK = threading.Lock()
 STATS = {"started": time.time(), "ok": 0, "failed": 0}
@@ -168,7 +168,17 @@ def kill_office():
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def convert(buf, kind):
+# 1.4.0: 구형 Office 이진 형식을 새 형식으로 바꿔 돌려준다(웹 읽기 서버가 .ppt·.doc를 기존 PPTX·DOCX 읽기로 처리하려고)
+TO_FILTER = {"pptx": "pptx:Impress MS PowerPoint 2007 XML", "docx": "docx:MS Word 2007 XML",
+             "xlsx": "xlsx:Calc MS Excel 2007 XML"}
+TO_FROM = {"pptx": ("ppt",), "docx": ("doc",), "xlsx": ("xls",)}
+TO_MIME = {"pdf": "application/pdf",
+           "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+           "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+           "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+
+def convert(buf, kind, to="pdf"):
     FONTS_READY.wait(timeout=60)  # 켜진 직후 첫 변환은 원본 글꼴을 다 받을 때까지 기다린다
     work = tempfile.mkdtemp(prefix="hwp_")
     try:
@@ -176,7 +186,7 @@ def convert(buf, kind):
         with open(src, "wb") as f:
             f.write(buf)
         cmd = ["soffice", "-env:UserInstallation=file://" + PROFILE, "--headless",
-               "--norestore", "--nolockcheck", "--convert-to", "pdf", "--outdir", work, src]
+               "--norestore", "--nolockcheck", "--convert-to", TO_FILTER.get(to, "pdf"), "--outdir", work, src]
         t0 = time.time()
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              start_new_session=True)
@@ -186,7 +196,7 @@ def convert(buf, kind):
             os.killpg(p.pid, signal.SIGKILL)
             kill_office()
             return None, "변환 시간 초과(%d초)" % TIMEOUT, time.time() - t0
-        pdf = os.path.join(work, "in.pdf")
+        pdf = os.path.join(work, "in." + to)
         if not os.path.exists(pdf) or os.path.getsize(pdf) == 0:
             msg = (out or b"").decode("utf-8", "replace").strip().splitlines()
             tail = msg[-1] if msg else ""
@@ -267,16 +277,19 @@ class H(BaseHTTPRequestHandler):
         kind = kind_of(buf, name)
         if not kind:
             return self._json(415, {"error": "한글(HWP·HWPX)·워드·엑셀·PPT 파일이 아님"})
+        to = ((q.get("to") or ["pdf"])[0] or "pdf").lower()
+        if to != "pdf" and kind not in TO_FROM.get(to, ()):
+            return self._json(400, {"error": "to=%s는 %s 파일에 쓸 수 없음(pptx←ppt, docx←doc, xlsx←xls)" % (to, kind)})
         with LOCK:
-            pdf, why, secs = convert(buf, kind)
+            pdf, why, secs = convert(buf, kind, to)
         if pdf is None:
             STATS["failed"] += 1
-            print("[convert] kind=%s bytes=%d failed=%s secs=%.1f" % (kind, n, why, secs), flush=True)
+            print("[convert] kind=%s to=%s bytes=%d failed=%s secs=%.1f" % (kind, to, n, why, secs), flush=True)
             return self._json(422, {"error": why, "kind": kind, "seconds": round(secs, 1)})
         STATS["ok"] += 1
-        print("[convert] kind=%s bytes=%d pdf=%d secs=%.1f" % (kind, n, len(pdf), secs), flush=True)
+        print("[convert] kind=%s to=%s bytes=%d out=%d secs=%.1f" % (kind, to, n, len(pdf), secs), flush=True)
         self.send_response(200)
-        self.send_header("Content-Type", "application/pdf")
+        self.send_header("Content-Type", TO_MIME.get(to, "application/pdf"))
         self.send_header("Content-Length", str(len(pdf)))
         self.send_header("X-Convert-Seconds", "%.1f" % secs)
         self.send_header("X-Source-Kind", kind)
