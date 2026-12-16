@@ -32,5 +32,9 @@ const { fileToText } = require("../lib/docs");
     "- 숨긴 행: 1개 — 행 8 (8행 '신규 직판(검토)')", "- 하이퍼링크 A11 '목표 설명 자료' → https://example.com/garam/target-2027",
     "작성자 Unknown Author: 상반기 목표는 동해 물류센터 가동 전제", "B9 =SUBTOTAL(109,B6:B8) → 5700", "SUBTOTAL(101~111, …)은 손으로 숨긴 행의 값을 빼고",
   ], ["\u0000"]);
+  // 공유 수식(복사한 수식) 옮기기 — 상대 참조만, $·따옴표 글·함수 이름은 그대로
+  const { shiftFormula } = require("../lib/xlsxplus");
+  check("공유 수식", [shiftFormula("SUM(C4:E4)", 5, 0), shiftFormula("F4/G4", 5, 0), shiftFormula("$A$1+B2*LOG10(C3)", 1, 1), shiftFormula('"A1"&B1', 2, 0)].join(" ; "),
+    ["SUM(C9:E9) ; F9/G9 ; $A$1+C3*LOG10(D4) ; \"A1\"&B3"]);
   console.log(`통과 ${ok} / 실패 ${bad}`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
