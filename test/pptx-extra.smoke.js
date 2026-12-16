@@ -31,5 +31,10 @@ const { fileToText } = require("../lib/docs");
     "- 위에 놓인 불투명 도형에 덮여 화면에 안 보이는 글: '목표 처리량: 1,150건/일' (덮은 도형의 글: '목표 처리량: 1,240건/일'",
   ], ["\u0000", "사용자 지정 속성: 없음", "덮여 화면에 안 보이는 글: '목표 처리량: 1,240"]);
   check("안내", r.notes.join("\n"), ["슬라이드 번호는 발표 순서(숨긴 슬라이드 포함)"]);
+  // Wingdings 기호(사설 영역 글자) → 보이는 기호
+  const { pptxSlide } = require("../lib/docs")._test;
+  const w = (c) => `<a:r><a:rPr lang="ko-KR"><a:sym typeface="Wingdings"/></a:rPr><a:t>${c}</a:t></a:r>`;
+  check("Wingdings", pptxSlide(`<p:sld><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>펌프</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p>${w("\uf0fc")}</a:p></a:txBody></a:tc></a:tr><a:tr><a:tc><a:txBody><a:p><a:r><a:t>발전기</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p>${w("\uf0fb")}</a:p></a:txBody></a:tc></a:tr></a:tbl></p:sld>`),
+    ["| 펌프 | ✓ |", "| 발전기 | ✗ |"]);
   console.log(`통과 ${ok} / 실패 ${bad}`); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
