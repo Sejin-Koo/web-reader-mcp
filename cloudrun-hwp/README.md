@@ -22,3 +22,7 @@ Cloud Run 실서버(us-central1): HWP 2건·HWPX 2건 변환 2.6~8.0초(첫 건�
 ## 1.3.0(2026-12-15) — 수식이 든 한글 문서
 
 수식 개체(hp:equation)가 하나라도 든 한글 문서는 LibreOffice Math가 없으면 H2Orestart가 문서 전체를 열지 못한다("source file could not be loaded"). 문서 읽기 시험 v4 기본계획 HWPX로 작업 공간에서 재현(Math 설치 전 실패, 설치 후 성공 — 수식 스크립트를 a+b로 바꿔도 실패해 스크립트 문제가 아님). `libreoffice-math-nogui`를 넣고, 빌드 때 수식이 든 `warmup-eq.hwpx`를 변환해 PDF가 안 나오면 빌드가 실패하게 했다.
+
+## 1.4.0(2026-12-16) — 구형 Office를 새 형식으로
+
+`POST /convert?…&to=pptx|docx|xlsx` — 구형 이진 형식(.ppt·.doc·.xls)을 새 형식(.pptx·.docx·.xlsx)으로 바꿔 돌려준다(`to` 없으면 전처럼 PDF). 웹 읽기 서버가 `fetch_page`로 구형 .ppt·.doc 첨부를 읽을 때 이 결과를 기존 PPTX·DOCX 읽기로 처리한다(업무 에이전트에 .ppt 첨부가 안 되던 문제). 짝이 맞지 않는 요청(`.doc`에 `to=pptx` 등)은 400. 로컬 시험: 표·발표자 메모가 든 .ppt, 표가 든 .doc 변환 0.3초.
