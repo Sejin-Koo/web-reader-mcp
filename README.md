@@ -94,6 +94,8 @@
 
 ## 한글 첨부 쪽 그림용 변환 서버(cloudrun-hwp, 2026-12-13)
 
+- `fetch_page` 한글(HWPX) 화면 밖 정보(2026-12-16): 글 맨 앞 `[문서 정보]`(content.hpf의 제목·지은이·키워드·마지막 저장한 사람 등)·`[머리말·꼬리말]`(본문 줄에 섞지 않음), 본문 `~~취소선~~`·`[흰 글씨: …]`(짙은 배경 칸·글상자 안은 제외)·`바탕 글[덧말: …]`(전에는 바탕 글까지 빠짐)·`[삭제됨(작성자, 날짜): …][추가됨(…): …]`·`[글](주소)` 하이퍼링크·`[숨은 설명: …]`·`[각주 N]`·`[미주 N]`·`[메모 N]`, 글 끝 `[각주]`·`[미주]`·`[메모]`(작성자·날짜·대상 글). 검증: `node test/hwpx-extra.smoke.js`(시험 파일 `test/fixtures/hwpx-extra.hwpx`, `make_hwpx_extra.py` — python-hwpx 7.x), 한컴 저장 시료(hwpxlib testFile 49건 — ChangeTrack·SimpleDutmal·HeaderFooter 표시 확인, 49건 모두 읽음). 한글 저장본은 변경 추적 authorID가 작성자 id보다 1 큰 경우가 있어 같은 id → 하나 작은 id → 작성자 한 명 순으로 찾는다.
+
 `cloudrun-hwp/`는 Vercel이 아니라 구글 Cloud Run에 따로 배포하는 한글→PDF 변환 서버다(`.vercelignore`로 Vercel 배포에서 뺌). 자세한 것은 `cloudrun-hwp/README.md`.
 
 - `fetch_page` 한글 쪽 그림(2026-12-13): HWP·HWPX 주소(압축 묶음 안 한글 포함)에 `pdf_pages`를 주면 Cloud Run 변환 서버(`HWP_RENDER_URL`, 기본 `https://hwp-render-776898336612.us-central1.run.app`)에 파일을 보내 PDF를 받고, PDF 쪽 그림과 같은 방법으로 그려 돌려준다(한 번에 3쪽). 열쇠는 `HWP_RENDER_KEY`, 없으면 `OFFICE_RENDER_KEY`(같은 웹 읽기 서버용 값 — 변환 서버 `HWP_RENDER_KEYS`에 등록). 글꼴은 변환 서버가 켜질 때 사용자 드라이브 '글꼴' 폴더에서 받은 원본(함초롬바탕·함초롬돋움·맑은 고딕·바탕·굴림·돋움·휴먼명조·HY헤드라인M, cloudrun-hwp 1.1.x)으로, 없는 글꼴은 Noto CJK 등으로 그린다. 암호·배포용 문서는 변환되지 않는다(422).
