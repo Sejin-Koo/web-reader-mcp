@@ -5,14 +5,14 @@
   "functions": {
     "api/mcp.js": {
       "maxDuration": 120,
-      "includeFiles": "{assets/**,node_modules/unpdf/dist/**,node_modules/tesseract.js-core/**,node_modules/tesseract.js/src/**}"
+      "includeFiles": "{assets/**,node_modules/unpdf/dist/**,node_modules/tesseract.js-core/**,node_modules/tesseract.js/src/**,node_modules/7z-wasm/7zz.wasm,node_modules/7z-wasm/7zz.umd.js}"
     },
     "api/vendor-snapshot.js": {
       "maxDuration": 30
     },
     "api/convert.js": {
       "maxDuration": 120,
-      "includeFiles": "{assets/**,node_modules/unpdf/dist/**,node_modules/tesseract.js-core/**,node_modules/tesseract.js/src/**}"
+      "includeFiles": "{assets/**,node_modules/unpdf/dist/**,node_modules/tesseract.js-core/**,node_modules/tesseract.js/src/**,node_modules/7z-wasm/7zz.wasm,node_modules/7z-wasm/7zz.umd.js}"
     }
   },
   "crons": [
