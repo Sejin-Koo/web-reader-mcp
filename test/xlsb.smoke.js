@@ -16,6 +16,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
     ok(m.length === 5 && m.every(x => r.text.slice(Number(x[2])).startsWith("## " + x[1])), "시트 4개 이상이면 시트별 start 목차가 각 시트 제목을 가리킴"); }
   const cfb = X.CFB.utils.cfb_new(); X.CFB.utils.cfb_add(cfb, "/WordDocument", Buffer.from("x"));
   const e = await docs.fileToText(Buffer.from(X.CFB.write(cfb, { type: "buffer" }))).catch(err => err.message);
-  ok(/구형 오피스 형식\(\.doc·\.ppt\)/.test(e), "엑셀이 아닌 구형 OLE는 종전대로 안내");
+  // 2026-12-16 #103부터 구형 워드·파워포인트는 변환 서버로 새 형식으로 바꿔 읽는다 — 엑셀로 읽지 않고 그 경로로 가는지만 본다(변환 열쇠가 없는 곳에서는 열쇠 안내)
+  ok(/구형 워드\(\.doc\)/.test(e) && !/시트/.test(e), `엑셀이 아닌 구형 OLE는 구형 워드 변환 경로로 (${String(e).slice(0, 60)})`);
   console.log(`통과 ${pass} / 실패 ${fail}`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
