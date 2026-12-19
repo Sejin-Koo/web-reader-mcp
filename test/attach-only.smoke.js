@@ -15,5 +15,5 @@ const vm = src.match(/const VIEWER_RE = [^\n]+/);
 const VIEWER_RE = new Function(vm[0] + "; return VIEWER_RE;")();
 assert.ok(VIEWER_RE.test(`<div class="news_detail_con">\n   <p><iframe width="100%" height="560" frameborder="0" scrolling="yes" src="/wps/weboffice/office/s/46dfa0abc45f46dfbd2345c8b43d6416?_w_appid=Y&amp;readonly"></iframe></p>`));
 assert.ok(!VIEWER_RE.test(`<iframe src="https://www.youtube.com/embed/x"></iframe>`));
-assert.ok(/if \(!pick && page\.viewer && !a\._alt\)/.test(src), "같은 제목 게시물 찾기 분기");
+assert.ok(/if \(!pick && page\.viewer && !a\._alt/.test(src), "같은 제목 게시물 찾기 분기");
 console.log("viewer ok");
