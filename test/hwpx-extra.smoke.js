@@ -31,6 +31,15 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log("FAIL", m); } }
   ok(t.includes("[새솔도서관 안내](https://example.org/saesol/library)"), "하이퍼링크 주소");
   ok(t.includes("[숨은 설명: 예비비 1억원은 공사비에 들어 있음]"), "숨은 설명");
   ok((r.notes || []).some(n => /변경 추적 2건/.test(n)) && (r.notes || []).some(n => /덧말 1곳/.test(n)), "안내 문구");
+  // 한컴 저장본은 취소선 없는 글자 모양에 shape="3D"를 쓴다 — 취소선으로 읽으면 본문 전체가 ~~ ~~가 된다(2026-12-19)
+  const JSZip = require("jszip");
+  const z = await JSZip.loadAsync(buf);
+  const hx = (await z.file("Contents/header.xml").async("string")).replace(/<hh:strikeout shape="NONE"/g, '<hh:strikeout shape="3D"');
+  z.file("Contents/header.xml", hx);
+  const r3 = await docs.fileToText(await z.generateAsync({ type: "nodebuffer" }));
+  ok(r3.text.includes("당초 ~~13억원~~"), "3D 섞인 파일에서도 진짜 취소선은 표시");
+  ok((r3.text.match(/~~/g) || []).length === 2, `3D는 취소선 아님 — ~~ ${(r3.text.match(/~~/g) || []).length}개`);
+  ok(!(r3.notes || []).some(n => /취소선 글 [2-9]|취소선 글 \d{2,}/.test(n)), "취소선 안내는 1곳만");
   console.log(`hwpx-extra ${pass}/${pass + fail}`);
   if (fail) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });
