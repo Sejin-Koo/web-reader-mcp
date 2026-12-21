@@ -2,7 +2,8 @@
 const assert = require("assert");
 const src = require("fs").readFileSync(require("path").join(__dirname, "../lib/web.js"), "utf8");
 const m = src.match(/const ATTACH_EXT = [^\n]+\nfunction attachLinksIn[\s\S]*?\n}\n/);
-const fn = new Function(m[0] + "return attachLinksIn;")();
+// attachLinksIn은 업로드 부품 첨부에 lib/html.js의 kuploadFiles를 쓴다(2026-12-21)
+const fn = new Function("html", m[0] + "return attachLinksIn;")(require("../lib/html"));
 const html = `<div class="func"><span>发布时间：2026-12-08 10:30</span> <a href="/customs/attachDir/2026/12/2026120810181595119.xls" target="_blank" id="files_display">下载<span class="customs customs-xiazai"></span></a> <a href="/customs/syx/index.html">首页</a></div><div class="news_detail_con"><p><iframe src="/wps/weboffice/office/s/bca2?x=1&amp;readonly"></iframe></p></div>`;
 const r = fn(html, "http://www.customs.gov.cn/customs/2026-12/08/article_2026120810181574368.html");
 assert.strictEqual(r.length, 1);
