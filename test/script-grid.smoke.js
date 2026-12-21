@@ -17,7 +17,7 @@ const it = (x, y, t, hid) => `<span class="rMateH5__DataGridItemRenderer c" styl
 const hd = (x, w, y, t) => `<div class="rMateH5__DataGridHeaderRenderer h" style="position: absolute; width: ${w}px; left: ${x}px; top: ${y}px;"><span style="left: 8px; top: 0px;">${t}</span></div>`;
 // 열 순서와 다르게(값 → 기간) 놓인 칸, 숨은 칸 포함
 const cells = it(100, 78, "110.05") + it(300, 78, "107.28") + it(100, 109, "119.02") + it(300, 109, "118.97") + hd(100, 200, 30, "육지") + hd(300, 200, 30, "제주") + hd(100, 400, 9, "SMP") + hd(0, 100, 9, "기간") + it(0, 40, "0.00", true) + it(0, 78, "2026/10") + it(0, 109, "2026/09");
-const hira = `<html><head><title>약제급여목록표</title></head><body><div class="viewCont"><p>${body}</p><li>목록표 1부 <a href="#none" onclick="downLoadBbs('1','1712','1','59');" class="btn_file">첨부파일 다운로드</a></li></div><div><a href="/images/isms.pdf" target="_blank" title="새창으로 다운로드 열기"><img src="/i/isms.png" alt="isms 마크"></a></div></body></html>`;
+const hira = `<html><head><title>약제급여목록표</title></head><body><div class="viewCont"><p>${body}</p><li>목록표 1부 <a href="#none" onclick="downLoadBbs('1','1712','1','59');" class="btn_file">첨부파일 다운로드</a></li></div><div><a href="/images/isms.pdf" target="_blank" title="새창으로 다운로드 열기"><img src="/i/isms.png" alt="isms 마크"></a><a href="/images/ISO27001_27701.pdf"><img src="/i/iso.png" alt=""></a></div></body></html>`;
 let calls = [], emptyFirst = 0;
 global.fetch = async (u, o) => {
   u = String(u);
@@ -29,7 +29,7 @@ global.fetch = async (u, o) => {
   }
   if (u.includes("tavily")) return new Response("{}", { status: 500 });
   if (u.includes("customs")) return new Response("", { status: 412 });
-  if (u.includes("isms.pdf")) throw new Error("인증마크 파일을 읽으면 안 됨");
+  if (/images\/.*\.pdf/.test(u)) throw new Error("인증마크 파일을 읽으면 안 됨");
   const h = u.includes("hira") ? hira : shell("");
   return new Response(h, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
 };
@@ -47,7 +47,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   ok(!(await html.gridTables(`<div id="g">${it(0, 1, "1")}${it(9, 1, "2")}${hd(0, 5, 0, "가")}</div>`, ["g"])).length, "이름표 없는 열이 있으면 표로 내지 않음");
   const n = calls.length;
   r = await web.call("fetch_page", { url: "https://www.hira.or.kr/bbsDummyKR.do?brdBltNo=1712" }, "t"); t = r.content[0].text;
-  ok(calls.length === n && t.includes("https://www.hira.or.kr/bbs/bbsCDownLoad.do?apndNo=1&apndBrdBltNo=1712&apndBrdTyNo=1&apndBltNo=59") && !/isms\.pdf|이어서 읽었습니다/.test(t), "심평원 첨부 주소를 알리고 인증마크 파일은 붙이지 않음");
+  ok(calls.length === n && t.includes("https://www.hira.or.kr/bbs/bbsCDownLoad.do?apndNo=1&apndBrdBltNo=1712&apndBrdTyNo=1&apndBltNo=59") && !/isms\.pdf|ISO27001|이어서 읽었습니다/.test(t), "심평원 첨부 주소를 알리고 인증마크 파일은 붙이지 않음");
   ok(!html.knownAttach(hira, "https://x.go.kr/a").length, "다른 사이트의 같은 이름 함수에는 주소를 만들지 않음");
   calls = []; emptyFirst = 2;
   r = await web.call("fetch_page", { url: "http://www.customs.gov.cn/tjs/1.html" }, "t"); ok(calls.length === 3 && calls[2].browser_actions[0].wait === "8s" && !r.isError, "두 번 비면 새로 한 번 더 렌더");
