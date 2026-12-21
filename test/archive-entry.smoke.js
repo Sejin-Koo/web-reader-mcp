@@ -33,6 +33,9 @@ const get = async (a, url) => { const r = await web.call("fetch_page", { url: ur
   ok(/내용이 없는 문서 13개/.test(all.t) && /업종31\(/.test(all.t) && /업종43\(/.test(all.t), "읽지 않은 13개의 이름을 모두 알림", all.t.slice(0, 1500));
   ok(!/본문값31\b/.test(all.t) && /본문값30\b/.test(all.t), "전체 읽기는 전과 같이 30개까지", "");
   ok((all.t.match(/그림이 답의 근거가 되면/g) || []).length <= 2, "그림 안내는 묶음마다 한 줄로", all.t.slice(0, 2500));
+  { const f = await require("../lib/docs").fileToText(body); const m = [...f.text.matchAll(/^- (파일 \d+: .*?) — start=(\d+)$/gm)];
+    const bad = m.filter(x => !f.text.slice(Number(x[2])).startsWith("### " + x[1]));
+    ok(m.length === 36 && !bad.length, "안의 묶음 목차까지 시작 위치가 전체 글 기준으로 맞음", `${m.length}개 중 ${bad.length}개 어긋남: ${bad.slice(0, 3).map(x => x[0]).join(" / ")}`); }
   let r = await get({ zip_entry: "업종43(안전 등 추가).docx" });
   ok(!r.err && /본문값43/.test(r.t) && !/본문값42/.test(r.t), "안의 묶음에 있는 문서를 이름으로 읽음", r.t);
   ok(/zip_entry='43종\.zip › 업종43\(안전 등 추가\)\.docx#N'/.test(r.t), "그림 안내가 '파일 이름#번호'로 바뀜", r.t);
