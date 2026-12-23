@@ -56,6 +56,12 @@ global.fetch = async (u, o) => {
   ok(!L.links.some(l => /print/i.test(l.url)), "양식을 보내지 않는 함수는 주소를 만들지 않음");
   ok(L.notes.some(n => /#post/.test(n)), "#post 안내 줄");
   ok(L.links.findIndex(l => /BORD_SN=2058/.test(l.url)) < L.links.findIndex(l => /\/menu\//.test(l.url)), "본문 글 주소가 메뉴보다 앞");
+  // 클래스 클릭 처리가 data 값을 숨은 칸에 넣고 양식을 보내는 게시판(관세청 보도자료형)
+  const cus = `<html><body>${menu}<div id="contents"><form id="srchForm" method="post" action="/kcs/na/ntt/selectNttList.do"><input type="hidden" id="bbsId" name="bbsId" value="1362"><input type="hidden" id="nttSn" name="nttSn" value=""><input type="hidden" id="nttSnUrl" name="nttSnUrl" value=""><input type="hidden" id="mi" name="mi" value="2891"></form>
+<table><tr><td><a href="javascript:" data-mi="2891" data-bbs="1362" data-id="10187206" data-url="2f68250c" class="nttInfoBtn" title="수출입 현황">2026년 12월 1일 ~ 12월 20일 수출입 현황 [잠정치]</a></td></tr></table></div>
+<script>$(".nttInfoBtn").click(function() { var mi = $(this).attr('data-mi'); var nttSn = $(this).attr('data-id'); var nttSnUrl = $(this).attr('data-url'); var bbsId = $(this).attr('data-bbs'); var orgBbsId = $("#bbsId").val(); $("#nttSn").val(nttSn); $("#nttSnUrl").val(nttSnUrl); if (orgBbsId == "1363") { $("#mi").val(miMap[bbsId]); } $("#srchForm").attr('action', "/kcs/na/ntt/selectNttInfo.do").submit(); });</script></body></html>`;
+  const C = await html.htmlToPage(cus, "https://www.customs.go.kr/kcs/na/ntt/selectNttList.do?mi=2891&bbsId=1362", true);
+  ok(C.links[0] && C.links[0].url === "https://www.customs.go.kr/kcs/na/ntt/selectNttInfo.do?bbsId=1362&nttSn=10187206&nttSnUrl=2f68250c&mi=2891#post" && /수출입 현황/.test(C.links[0].text), `클래스 처리 + 양식 글 주소: ${C.links[0] && C.links[0].url}`);
   // 양식이 없으면 만들지 않는다
   const N = await html.htmlToPage(list.replace(/<form id="DownloadVo"[\s\S]*?<\/form>/, ""), "https://www.opinet.co.kr/x", true);
   ok(!N.links.some(l => /download\.do/.test(l.url)), "양식이 없으면 첨부 주소를 만들지 않음");
