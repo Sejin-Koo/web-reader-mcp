@@ -81,6 +81,12 @@
 - `view`: `current`(기본 — 이번 달 합계·출처별), `daily`(지난달 1일부터 날짜별 — Nimble은 회사 일별 집계, Tavily는 저장한 누적값의 전날 대비 차), `monthly`(월별 — Tavily는 그 달 마지막 저장값, Nimble은 회사 월 합계)
 - 일별 저장: Tavily는 청구 주기 누적값만 주므로 날마다 누적값을 `wv:<YYYY-MM>` 해시(필드 = 한국시간 날짜)에 저장한다. Vercel 예약 실행 `api/vendor-snapshot`(vercel.json crons, 매일 UTC 14:10 = 한국시간 23시대)과 `web_vendor_usage` current 조회 때마다 저장(같은 날은 덮어씀). 보관 `WEB_VENDOR_SNAPSHOT_DAYS`(기본 400일). 저장 시작 전 날짜·달의 Tavily 값은 없다
 
+## 거래소 제도 해설 수집 입구 `POST /api/krx-pages` (2026-12-26)
+- `krx-regulation-mcp`의 GitHub 자동 작업(`recrawl.yml`)이 regulation.krx.co.kr 해설 쪽을 받는 통로. 그 사이트가 서버 직접 접속을 거절(HTTP 403)해 Nimble(vx6 — 화면 그리기 없음)로 받는다. Nimble 키는 이 서버에만 둔다
+- 인증: GitHub Actions 신원 토큰(OIDC, `lib/gha-oidc.js`) — `Sejin-Koo/krx-regulation-mcp`의 예약·수동 실행만. 비밀값 등록 없음
+- 해설 쪽(`/contents/RGL/…jsp`)과 사이트맵만, 한 번에 10쪽, 한 달 `KRX_PAGES_MONTHLY_MAX`(900)쪽. 월 Nimble 한도에도 함께 센다. 사용 기록 이름 `krx-collect`
+- 시험: `node test/krx-pages.smoke.js`
+
 ## 2026-11-07 검색·읽기 보강 (search-upgrades)
 - `web_search`: `start_date`·`end_date`(YYYY-MM-DD, Tavily 기간 필터 + 결과 게시일로 사후 점검 — 게시일 없는 결과는 남기고 안내), `exact_phrase`(최대 3개, Tavily `exact_match`, Nimble 결과는 제목·요약에 문구가 있는지 사후 점검). Tavily 결과에 게시일(`include_published_date`)을 항상 받는다.
 - `fetch_page` 엑셀 바이너리·구형 엑셀(2026-12-01): XLSB(zip 안 xl/workbook.bin)와 구형 XLS(OLE)를 SheetJS(CDN 0.20.3 — npm 0.18.5는 조작 파일 처리 취약점이 있어 쓰지 않음)로 읽어 셀 서식이 적용된 값(백분율 등)으로 시트별 표를 만든다. 오피스 문서 틀([Content_Types].xml)인데 읽지 못하는 형식은 압축 묶음으로 풀지 않는다. 첨부 파일 이름이 UTF-8로 깨지면 CP949로 다시 읽는다. 시트가 4개 이상이면 맨 앞에 시트별 start 목차. 검증: `node test/xlsb.smoke.js`.
