@@ -13,6 +13,9 @@
     "api/convert.js": {
       "maxDuration": 120,
       "includeFiles": "{assets/**,node_modules/unpdf/dist/**,node_modules/tesseract.js-core/**,node_modules/tesseract.js/src/**,node_modules/7z-wasm/7zz.*,node_modules/@mlightcad/libredwg-web/**}"
+    },
+    "api/krx-pages.js": {
+      "maxDuration": 60
     }
   },
   "crons": [
