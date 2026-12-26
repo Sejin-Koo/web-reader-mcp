@@ -7,11 +7,16 @@
 //       큰 파일은 나눠 보낼 수 있다: &id=<임의 문자열>&part=<0부터>&parts=<전체 수> — 마지막 조각을 받으면 합쳐 변환
 // 응답: { ok, kind, filename, bytes, total_chars, text, notes, table_check } 또는 { ok:false, error }
 // 키: CONVERT_KEYS(쉼표 구분) — 변환만 되는 별도 키. 사이트 페이지 안에서 실행되므로 MCP 게이트키를 쓰지 않는다.
+//     자체 MCP 서버가 서버끼리 부를 때는 호출자의 게이트키를 X-Gate-Key 머리글로 넘긴다(주소에 싣지 않음, 2026-12-26 거래소 규정 서버).
+//     같은 키로 이미 /api/mcp의 fetch_page 변환을 쓸 수 있으므로 권한이 늘지 않는다.
+// &ocr_missing=1 : 글자 없는 쪽이 섞인 PDF면 그 쪽부터 글자 인식해 앞에 붙인다(kind: pdf+ocr)
 const web = require("../lib/web");
 const usage = require("../lib/usage");
 
 const KEYS = (process.env.CONVERT_KEYS || "").split(",").map(s => s.trim()).filter(Boolean);
+const GATE_KEYS = (process.env.MCP_GATE_KEYS || "").split(",").map(s => s.trim()).filter(Boolean);
 const MAX_PARTS = 40;
+const allowed = (k, gate) => (!!k && KEYS.includes(k)) || (!!gate && GATE_KEYS.includes(gate));
 
 function send(res, status, obj) {
   res.statusCode = status;
@@ -41,7 +46,7 @@ module.exports = async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "POST로 파일 바이트를 보내세요" });
   const q = new URL(req.url, "http://localhost").searchParams;
   const k = q.get("k") || "";
-  if (!KEYS.length || !KEYS.includes(k)) return send(res, 401, { ok: false, error: "unauthorized" });
+  if (!allowed(k, String(req.headers["x-gate-key"] || ""))) return send(res, 401, { ok: false, error: "unauthorized" });
   let buf;
   try { buf = await readRaw(req); } catch (e) { return send(res, 400, { ok: false, error: `파일을 받지 못함(${e.message})` }); }
   const parts = Math.max(1, Math.min(MAX_PARTS, Number(q.get("parts")) || 1));
@@ -59,7 +64,7 @@ module.exports = async (req, res) => {
   }
   const t0 = Date.now();
   let r;
-  try { r = await web.convertBuffer(buf, { filename: q.get("name") || "", url: q.get("url") || "", ocrFirst: q.get("ocr") }); }
+  try { r = await web.convertBuffer(buf, { filename: q.get("name") || "", url: q.get("url") || "", ocrFirst: q.get("ocr"), ocrMissing: q.get("ocr_missing") === "1" }); }
   catch (e) { r = { ok: false, error: e.message }; }
   console.log(`[convert] bytes=${buf.length} parts=${parts} ms=${Date.now() - t0} ok=${r.ok} kind=${r.kind || ""}`);
   if (!r.ok) return send(res, 200, Object.assign({ bytes: buf.length }, r));
