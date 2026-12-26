@@ -1,6 +1,6 @@
 // PDF 수식 되살리기(lib/pdfmath.js)·쪽 번호 규칙·PPT/엑셀 도형 수식 시험 — 네트워크 없이 돈다
 const fs = require("fs"), path = require("path"), assert = require("assert");
-const docs = require("../lib/docs"), web = require("../lib/web"), JSZip = require("jszip"), { _test, texKind } = require("../lib/pdfmath");
+const docs = require("../lib/docs"), web = require("../lib/web"), JSZip = require("jszip"), { texKind, kindByCodes, maskRules } = require("../lib/pdfmath");
 const read = async (f, name) => { const r = await web.convertBuffer(Buffer.isBuffer(f) ? f : fs.readFileSync(path.join(__dirname, "fixtures", f)), { filename: name || f }); assert(r.ok, `${name || f}: ${r.error}`); return { text: r.text, notes: (r.notes || []).join("\n") }; };
 const has = (r, s) => assert(r.text.includes(s), `없음: ${s}\n---\n${r.text.slice(0, 3000)}`), not = (r, s) => assert(!r.text.includes(s), `있으면 안 됨: ${s}`);
 let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok", name); };
@@ -34,5 +34,15 @@ let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok", name
     const r = await read(await z.generateAsync({ type: "nodebuffer" }), "a.xlsx"); has(r, "비율 [수식: a/b]"); not(r, "대체");
   });
   await t("글꼴 판별은 값이 정확히 같을 때만", async () => { assert.strictEqual(texKind([-32, -250, 1048, 750]), "mi"); assert.strictEqual(texKind([0, 0, 1000, 1000]), null); assert.strictEqual(texKind(null), null); });
+  await t("테두리 값이 바뀐 TeX 글꼴은 번호와 글자의 짝으로 알아본다", async () => {
+    const k = o => kindByCodes(new Map(Object.entries(o).map(([c, u]) => [+c, u])));
+    assert.strictEqual(k({ 11: "α", 59: ",", 120: "x", 15: "ǫ" }), "mi"); assert.strictEqual(k({ 0: "−", 50: "∈", 54: "6" }), "sy"); assert.strictEqual(k({ 80: "∑", 98: "\u0302", 112: "√" }), "ex");
+    assert.strictEqual(k({ 2: "Θ", 61: "=", 97: "a" }), null); assert.strictEqual(k({ 97: "a", 98: "b" }), null); assert.strictEqual(k({ 1: "가", 2: "나" }), null);
+  });
+  await t("점 그림으로 그린 분수줄도 선으로 본다", async () => {
+    const O = { save: 1, restore: 2, transform: 3, paintSolidColorImageMask: 4, paintFormXObjectBegin: 5, paintFormXObjectEnd: 6 };
+    const r = maskRules({ fnArray: [1, 3, 4, 2, 1, 3, 4, 2], argsArray: [null, [20, 0, 0, 0.4, 100, 50], [], null, null, [30, 0, 0, 30, 0, 0], [], null] }, O);
+    assert.strictEqual(r.H.length, 1); assert.strictEqual(r.V.length, 0); assert(Math.abs(r.H[0].x2 - 120) < 1e-6);
+  });
   console.log(`통과 ${n}개`);
 })().catch(e => { console.error(e.message); process.exit(1); });
