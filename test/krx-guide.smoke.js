@@ -35,7 +35,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
 const get = async p => (await web.call("fetch_page", { url: B + p }, "koo")).content[0].text;
 (async () => {
   let t = await get("COM/Sitemap.jsp");
-  ok(/전체 14쪽/.test(t) && /매매거래제도 > 유가증권시장 > 매매계약체결의 특례: 제목0 03010300 · /.test(t) && !/접힘|메뉴 항목/.test(t), "사이트맵 — 메뉴 없이 묶음별 목차");
+  ok(/번호 03010300 → https:\/\/regulation\.krx\.co\.kr\/contents\/RGL\/03\/03010300\/RGL03010300\.jsp/.test(t) && /전체 14쪽/.test(t) && /매매거래제도 > 유가증권시장 > 매매계약체결의 특례: 제목0 03010300 · /.test(t) && !/접힘|메뉴 항목/.test(t), "사이트맵 — 메뉴 없이 묶음별 목차");
   ok(/시장조성자제도 03010410T1/.test(t) && /예외 주소 \/contents\/ETC\/a\.jsp/.test(t), "사이트맵 — 탭 번호는 번호로, 규칙 밖 주소는 그대로");
   t = await get("RGL/03/03010301/RGL03010301.jsp");
   ok(/5천만원/.test(t) && /15:40~20:00/.test(t) && !/메뉴 항목|바닥글/.test(t), "해설 쪽 — 짧아도 본문만");
