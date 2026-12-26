@@ -25,7 +25,7 @@ global.fetch = async (u, o) => {
   if (u.endsWith("/robots.txt")) return new Response("User-Agent : *\nAllow : /", { headers: { "content-type": "text/plain" } });
   if (/\.pdf/.test(u)) { pdf++; return new Response("x", { status: 404 }); }
   const page = x => SITE[decodeURI(x).replace(B, "")];
-  if (u.includes("nimbleway")) { const b = JSON.parse(o.body); paid.push(b); const h = failN > 0 ? (failN--, null) : page(b.url); return h ? new Response(JSON.stringify({ status: "success", data: { html: h, markdown: "" } })) : new Response("{}", { status: 500 }); }
+  if (u.includes("nimbleway")) { const b = JSON.parse(o.body); paid.push(b); const h = failN > 0 ? (failN--, null) : page(b.url); return h ? new Response(JSON.stringify({ status: "success", data: { html: h, markdown: (b.formats || []).includes("markdown") ? "* 메뉴 항목\n".repeat(3000) + "사이트맵 본문" : "" } })) : new Response("{}", { status: 500 }); }
   if (u.startsWith(B)) return open ? new Response(page(u), { headers: { "content-type": "text/html; charset=utf-8" } }) : new Response("no", { status: 403 });
   return new Response("{}", { status: 500 });
 };
@@ -43,7 +43,7 @@ const get = async p => (await web.call("fetch_page", { url: B + p }, "koo")).con
   t = await get("RGL/03/03010100/RGL03010100.jsp");
   ok(/## \[탭\] 휴장일\n휴장일은 토요일/.test(t) && /호가가격단위/.test(t), "탭 내용을 이어 붙임");
   ok(/기세\n\(읽지 못함/.test(t) && /1개는 읽지 못했으니/.test(t), "못 읽은 탭은 '내용 없음'이 아니라 못 읽음으로");
-  ok(paid.every(b => b.driver === "vx6"), "정적 드라이버로만 부름");
+  ok(paid.length > 0 && paid.every(b => b.driver === "vx6"), "정적 드라이버로만 부름");
   kv.clear(); failN = 1; t = await get("COM/Sitemap.jsp");
   ok(/전체 14쪽/.test(t) && !/메뉴 항목/.test(t), "한 번 실패하면 다시 시도");
   kv.clear(); failN = 2; ok(/전용 읽기에 실패해/.test(await get("COM/Sitemap.jsp")), "전용 읽기 실패를 밝힘"); t = await get("COM/Sitemap.jsp");
