@@ -18,7 +18,7 @@ const { dartViewerGuide } = require("../lib/dartguide");
 const vendor = require("../lib/vendor");
 const ocrtool = require("../lib/ocrtool");
 
-const SERVER_INFO = { name: "web-reader-mcp", version: "1.2.1" };
+const SERVER_INFO = { name: "web-reader-mcp", version: "1.2.2" };
 // @modelcontextprotocol/sdk 1.32.1 의 SUPPORTED_PROTOCOL_VERSIONS 와 같은 값으로 맞춘다
 const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 const LATEST = SUPPORTED[0];
