@@ -81,6 +81,10 @@
 - `view`: `current`(기본 — 이번 달 합계·출처별), `daily`(지난달 1일부터 날짜별 — Nimble은 회사 일별 집계, Tavily는 저장한 누적값의 전날 대비 차), `monthly`(월별 — Tavily는 그 달 마지막 저장값, Nimble은 회사 월 합계)
 - 일별 저장: Tavily는 청구 주기 누적값만 주므로 날마다 누적값을 `wv:<YYYY-MM>` 해시(필드 = 한국시간 날짜)에 저장한다. Vercel 예약 실행 `api/vendor-snapshot`(vercel.json crons, 매일 UTC 14:10 = 한국시간 23시대)과 `web_vendor_usage` current 조회 때마다 저장(같은 날은 덮어씀). 보관 `WEB_VENDOR_SNAPSHOT_DAYS`(기본 400일). 저장 시작 전 날짜·달의 Tavily 값은 없다
 
+## 거래소 해설 쪽 읽기 `lib/krxguide.js` (2026-12-26)
+- regulation·listing.krx.co.kr 쪽은 본문 앞에 메뉴 글이 약 13,700자 붙어 업무 에이전트(결과 약 14KB)가 본문을 못 받았다 → `article.body-content`만, 탭 쪽은 탭 내용까지, `/contents/COM/Sitemap.jsp`는 묶음별 목차(약 5,300자)로 준다
+- 직접 접속이 403이면 Nimble 정적 드라이버(vx6). 첨부 PDF는 주소만 알린다. 시험 `node test/krx-guide.smoke.js`
+
 ## 거래소 제도 해설 수집 입구 `POST /api/krx-pages` (2026-12-26)
 - `krx-regulation-mcp`의 GitHub 자동 작업(`recrawl.yml`)이 regulation.krx.co.kr 해설 쪽을 받는 통로. 그 사이트가 서버 직접 접속을 거절(HTTP 403)해 Nimble(vx6 — 화면 그리기 없음)로 받는다. Nimble 키는 이 서버에만 둔다
 - 인증: GitHub Actions 신원 토큰(OIDC, `lib/gha-oidc.js`) — `Sejin-Koo/krx-regulation-mcp`의 예약·수동 실행만. 비밀값 등록 없음
