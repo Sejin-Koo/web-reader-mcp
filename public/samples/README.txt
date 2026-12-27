@@ -3,3 +3,4 @@
 - set9-rtf-cp949.rtf: CP949(\'hh) 한글 RTF
 - set9-cad-ko-binary.dxf: 한글 레이어·글자가 든 이진 DXF(ezdxf)
 - set9-video.mp4: 2초 시험 영상(소리 440Hz) — 받아쓰기 안내 확인용
+set10-long-mail.eml: 본문 1,500줄 메일(글만) — 메일 본문을 앞부분만 읽지 않는지 확인(2026-12-27)
