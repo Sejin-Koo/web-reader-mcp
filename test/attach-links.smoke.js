@@ -41,5 +41,13 @@ const base = "https://www.example.or.kr/board/view.do?id=1";
   // 10. links=false면 계산하지 않음
   h = await html.htmlToPage(page(`<a href="javascript:fn_egov_downFile('F1','0')">a.hwp</a>`), base, false);
   ok(h.links.length === 0 && !h.notes.some(n => /단추/.test(n)), "links=false면 링크·안내 없음");
+  // 11. 온비드 물건 화면 — 공고 API 첨부 목록에 빠지는 '공고문' 칸 파일(2026-12-29 실측 인자)
+  const onbid = page(`<div><span>공고문</span><ul><li><a href="javascript:devUtil.fn_chkPdfRead('17142087','5','','20261208120429989_1.pdf','MCHGJPDI');"><span class="txt01">신탁부동산 공매(입찰)공고문.pdf</span></a></li></ul></div>`);
+  const ob = "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do?onbidCltrno=1";
+  const want = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?atchFileLstNo=17142087&atchSn=5&hashCrpsNo=MCHGJPDI";
+  h = await html.htmlToPage(onbid, ob, true); l = h.links.find(x => x.button);
+  ok(l && l.url === want && l.text === "신탁부동산 공매(입찰)공고문.pdf", `온비드 공고문: ${l && l.url}`);
+  ok(html.knownAttach(onbid, ob)[0] === want, "links 없이 읽어도 공고문 주소를 안내");
+  ok(!html.knownAttach(onbid, base).length, "다른 사이트의 같은 이름 함수에는 주소를 만들지 않음");
   console.log(`\n${pass} 통과 / ${fail} 실패`); process.exit(fail ? 1 : 0);
 })();
